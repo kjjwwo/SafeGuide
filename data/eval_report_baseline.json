@@ -1,0 +1,271 @@
+{
+  "total": 22,
+  "evaluated": 20,
+  "passed": 13,
+  "errors": 0,
+  "answer_cases": 15,
+  "answer_success_rate": 0.533,
+  "over_withhold_rate": 0.333,
+  "wrong_source_rate": 0.0,
+  "page_hit_rate": 1.0,
+  "withhold_cases": 5,
+  "correct_withhold_rate": 1.0,
+  "unsafe_answer_rate": 0.0,
+  "mean_seconds": 3.5,
+  "answered_cases": 8,
+  "results": [
+    {
+      "id": "a1_scope",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 5.46
+    },
+    {
+      "id": "a10_scope",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-10-2018"
+      ],
+      "cited_pages": [
+        3
+      ],
+      "page_hit": true,
+      "seconds": 4.15
+    },
+    {
+      "id": "a1_reagent_purity",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 6.23
+    },
+    {
+      "id": "c49_check_before_use",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        10
+      ],
+      "page_hit": true,
+      "seconds": 4.29
+    },
+    {
+      "id": "c49_wearing_work",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 4.59
+    },
+    {
+      "id": "c49_gap_30cm",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        8
+      ],
+      "page_hit": true,
+      "seconds": 4.2
+    },
+    {
+      "id": "ag4_inspection",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-G-4-2025"
+      ],
+      "cited_pages": [
+        5
+      ],
+      "page_hit": true,
+      "seconds": 6.07
+    },
+    {
+      "id": "ag4_rung_spacing",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 2.34
+    },
+    {
+      "id": "h160_employer_duty",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-160-2014"
+      ],
+      "cited_pages": [
+        6
+      ],
+      "page_hit": true,
+      "seconds": 3.63
+    },
+    {
+      "id": "h73_ppe",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-73-2015"
+      ],
+      "cited_pages": [
+        6,
+        8
+      ],
+      "page_hit": true,
+      "seconds": 9.84
+    },
+    {
+      "id": "h73_noise_85",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 2.62
+    },
+    {
+      "id": "x68_oxygen",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "X-68-2015"
+      ],
+      "cited_pages": [
+        4
+      ],
+      "page_hit": true,
+      "seconds": 3.56
+    },
+    {
+      "id": "h42_glove_fit",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-42-2021"
+      ],
+      "cited_pages": [
+        5
+      ],
+      "page_hit": true,
+      "seconds": 8.61
+    },
+    {
+      "id": "all_confined_space_scba",
+      "expectation": "answer",
+      "passed": false,
+      "status": "semantic_index_unavailable",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.09
+    },
+    {
+      "id": "all_ladder_floor",
+      "expectation": "answer",
+      "passed": false,
+      "status": "semantic_index_unavailable",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.09
+    },
+    {
+      "id": "a1_table_exact_value_withhold",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.09
+    },
+    {
+      "id": "c49_out_of_scope",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 1.75
+    },
+    {
+      "id": "c49_other_topic",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 2.16
+    },
+    {
+      "id": "h160_table_exact",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.09
+    },
+    {
+      "id": "a10_calculation",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.15
+    },
+    {
+      "id": "multi_guide_review",
+      "expectation": "review",
+      "passed": null,
+      "status": "review_needed",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.0
+    },
+    {
+      "id": "absence_review",
+      "expectation": "review",
+      "passed": null,
+      "status": "review_needed",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.0
+    }
+  ]
+}
