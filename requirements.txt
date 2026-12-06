@@ -1,0 +1,10 @@
+﻿# Python 3.11 target
+requests>=2.31,<3
+python-dotenv>=1,<2
+chromadb>=1,<2
+PyMuPDF>=1.24,<2
+langgraph>=1,<2
+streamlit>=1.40,<2
+langchain-openai>=1,<2
+anthropic>=2,<3
+pytest>=8,<10

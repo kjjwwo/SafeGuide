@@ -1,0 +1,15 @@
+question: 알루미늄 작업환경측정 방법은?
+guide_no: A-10-2018
+top_k=3, returned=4
+  A-10-2018:p1:c1 | source_type=document | page=1
+  A-10-2018:p3:c1 | source_type=document | page=3
+  A-10-2018 | source_type=metadata | page=-
+  A-10-2018:p2:c1 | source_type=document | page=2
+top_k=6, returned=7
+  A-10-2018:p1:c1 | source_type=document | page=1
+  A-10-2018:p3:c1 | source_type=document | page=3
+  A-10-2018 | source_type=metadata | page=-
+  A-10-2018:p2:c1 | source_type=document | page=2
+  A-10-2018:p11:c2 | source_type=document | page=11
+  A-10-2018:p9:c2 | source_type=document | page=9
+  A-10-2018:p9:c1 | source_type=document | page=9

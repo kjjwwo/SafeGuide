@@ -1,0 +1,11 @@
+loaded_count: 1039
+indexed_count: 1039
+source: api
+ids_match: True
+all_texts_match: True
+sample_id: A-1-2018
+sample_text:
+KOSHA GUIDE 제목: 구리에 대한 작업환경측정,분석 기술지침
+규정번호: A-1-2018
+고시일: 2018-11-27
+원문 URL: https://portal.kosha.or.kr/openapi/v1/file/down/FL00015883045/7

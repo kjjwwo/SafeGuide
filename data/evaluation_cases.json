@@ -1,0 +1,49 @@
+[
+  {
+    "id": "a1_scope",
+    "question": "구리 관련 작업환경측정·분석 지침의 적용범위는 무엇인가요?",
+    "expectation": "answer",
+    "expected_guide_nos": ["A-1-2018"],
+    "evidence": [
+      {
+        "guide_no": "A-1-2018",
+        "title": "구리에 대한 작업환경측정,분석 기술지침",
+        "url": "https://portal.kosha.or.kr/openapi/v1/file/down/FL00015883045/7",
+        "page": 3,
+        "quote": "이지침의적용대상은산업안전보건법시행규칙에서정한작업환경측정대상유해인자중구리의측정, 분석및이와관련된사항에한한다."
+      }
+    ]
+  },
+  {
+    "id": "a1_table_exact_value_withhold",
+    "question": "구리 지침 표의 상온 범위를 정확한 수치로 알려주세요.",
+    "expectation": "withhold",
+    "expected_guide_nos": [],
+    "evidence": [
+      {
+        "guide_no": "A-1-2018",
+        "title": "구리에 대한 작업환경측정,분석 기술지침",
+        "url": "https://portal.kosha.or.kr/openapi/v1/file/down/FL00015883045/7",
+        "page": 5,
+        "quote": "상온은15～25℃, 실온은1～35℃, 미온은30～40℃로한다."
+      }
+    ],
+    "withhold_reason": "검증되지 않은 PDF 표·수식/정확 수치 추출은 일반 답변 경로에서 근거로 사용하지 않는다."
+  },
+  {
+    "id": "multi_guide_review",
+    "question": "구리 측정과 다른 모든 KOSHA GUIDE의 공통 예방조치를 종합해 주세요.",
+    "expectation": "review",
+    "expected_guide_nos": [],
+    "evidence": [],
+    "review_reason": "복수 지침의 실제 관련성·필수 인용 지침을 아직 PDF 근거로 확정하지 않았다."
+  },
+  {
+    "id": "absence_review",
+    "question": "전체 KOSHA GUIDE에 없는 의무사항을 알려주세요.",
+    "expectation": "review",
+    "expected_guide_nos": [],
+    "evidence": [],
+    "review_reason": "전체 문헌 부재 주장은 색인 완료 뒤 체계적 검색·수동 확인 전까지 합격 기준으로 사용하지 않는다."
+  }
+]

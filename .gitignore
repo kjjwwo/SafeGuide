@@ -1,0 +1,26 @@
+﻿# Secrets: never commit real keys
+.env
+.env.*
+!.env.example
+
+# Python / tooling
+.venv/
+.venv311/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+*.zip
+*.tmp
+
+# Local data: downloaded PDFs, vector stores, derived review files, run state
+chroma/
+data/chroma*/
+data/pdfs/
+data/table_reviews/
+data/converted/
+data/*.log
+data/catalogue_progress.json
+data/semantic_index_progress.json
+data/semantic_index_v2_progress.json
+data/ingest_search_cache.json

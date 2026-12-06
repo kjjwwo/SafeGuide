@@ -1,0 +1,3 @@
+[client]
+# Hide internal exception details if an unexpected error reaches Streamlit.
+showErrorDetails = false

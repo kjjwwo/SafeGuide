@@ -1,0 +1,11 @@
+item: A-10-2018
+question: 알루미늄 작업환경측정 방법은?
+run 1: reused=False, indexed_chunks=17, stored_chunks=17, prepare_seconds=0.761, total_seconds=0.931
+progress: KOSHA 원문 PDF 파일을 찾고 다운로드합니다: A-10-2018 · 알루미늄에 대한 작업환경측정,분석 기술지침 / PDF 페이지 텍스트를 추출해 문서 검색 색인에 넣습니다. 표·수식은 정확한 근거로 사용하지 않습니다.
+evidence_ids: A-10-2018:p1:c1, A-10-2018:p3:c1, A-10-2018, A-10-2018:p2:c1, A-10-2018:p11:c2, A-10-2018:p9:c2
+run 2: reused=True, indexed_chunks=17, stored_chunks=17, prepare_seconds=0.016, total_seconds=0.035
+progress: 기존 원문 색인을 사용합니다.
+evidence_ids: A-10-2018:p1:c1, A-10-2018:p3:c1, A-10-2018, A-10-2018:p2:c1, A-10-2018:p11:c2, A-10-2018:p9:c2
+full_answer_runs, same_question: 알루미늄 작업환경측정 방법은?
+run=1, reused=True, chunks=17, answer_status=insufficient_evidence, retrieved_count=6, citations=0, elapsed_seconds=3.108
+run=2, reused=True, chunks=17, answer_status=insufficient_evidence, retrieved_count=6, citations=0, elapsed_seconds=2.451

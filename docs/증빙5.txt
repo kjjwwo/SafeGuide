@@ -1,0 +1,4 @@
+item: A-10-2018
+PDF: A-10-2018-2ada409efbfb.pdf
+chunk_size=1200, overlap=200, indexed=17, stored=17
+chunk_size=600, overlap=200, indexed=29, stored=29

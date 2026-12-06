@@ -1,0 +1,91 @@
+"""F2002: deterministic Korean-friendly local vectors in separate Chroma collections."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import os
+import re
+from pathlib import Path
+
+import chromadb
+
+from .metadata import ROOT, load_metadata, metadata_path
+
+DIMENSIONS = 384
+EMBEDDING_VERSION = "char-ngrams-blake2b-384-v1"
+
+
+def chroma_path() -> Path:
+    return ROOT / os.getenv("SAFEGUIDE_CHROMA_DIR", "data/chroma")
+
+
+def embedding(text: str) -> list[float]:
+    """Signed feature hashing of character bi/trigrams; same function for documents and queries."""
+    clean = re.sub(r"\s+", " ", text.casefold()).strip()
+    vector = [0.0] * DIMENSIONS
+    for token in re.findall(r"[가-힣a-z0-9]+", clean):
+        grams = [token] if len(token) == 1 else [token[i : i + width] for width in (2, 3) for i in range(len(token) - width + 1)]
+        for gram in grams:
+            digest = hashlib.blake2b(gram.encode("utf-8"), digest_size=8).digest()
+            value = int.from_bytes(digest)
+            vector[value % DIMENSIONS] += 1.0 if value & (1 << 63) else -1.0
+    length = math.sqrt(sum(value * value for value in vector))
+    return [value / length for value in vector] if length else vector
+
+
+def index_text(item: dict[str, str]) -> str:
+    return "\n".join((f"KOSHA GUIDE 제목: {item['techGdlnNm']}", f"규정번호: {item['techGdlnNo']}", f"고시일: {item['techGdlnOfancYmd']}", f"원문 URL: {item['fileDownloadUrl']}"))
+
+
+def open_collections(path: Path | None = None):
+    client = chromadb.PersistentClient(path=str(path or chroma_path()))
+    # Keep a catalogue-sized batch in SQLite before making an HNSW segment.  This
+    # avoids a platform-specific compaction failure observed while the complete
+    # 1,039-record catalogue is written, and is ample for metadata title search.
+    configuration = {"hnsw": {"space": "cosine", "batch_size": 100_000, "sync_threshold": 100_000}}
+    metadata = client.get_or_create_collection("metadata", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
+    documents = client.get_or_create_collection("documents", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
+    update_configuration = {"hnsw": {"batch_size": 100_000, "sync_threshold": 100_000}}
+    metadata.modify(configuration=update_configuration)
+    documents.modify(configuration=update_configuration)
+    if metadata.metadata.get("embedding_version") != EMBEDDING_VERSION:
+        raise ValueError("metadata collection uses another embedding version")
+    return metadata, documents
+
+
+def index_metadata(metadata_file: Path | None = None, chroma_dir: Path | None = None) -> int:
+    records, _, _ = load_metadata(metadata_file or metadata_path())
+    collection, _ = open_collections(chroma_dir)
+    expected_ids = {item["techGdlnNo"] for item in records}
+    for offset in range(0, len(records), 100):
+        batch = records[offset : offset + 100]
+        texts = [index_text(item) for item in batch]
+        collection.upsert(
+            ids=[item["techGdlnNo"] for item in batch],
+            documents=texts,
+            embeddings=[embedding(text) for text in texts],
+            metadatas=[{
+                "title": item["techGdlnNm"],
+                "guide_no": item["techGdlnNo"],
+                "published_at": item["techGdlnOfancYmd"],
+                "source_url": item["fileDownloadUrl"],
+                "source_type": "metadata",
+            } for item in batch],
+        )
+    existing = collection.get(include=[])["ids"]
+    stale = [identifier for identifier in existing if identifier not in expected_ids]
+    if stale:
+        collection.delete(ids=stale)
+    return collection.count()
+
+
+def search_metadata(query: str, *, chroma_dir: Path | None = None, limit: int = 5) -> list[dict]:
+    collection, _ = open_collections(chroma_dir)
+    if not query.strip() or collection.count() == 0:
+        return []
+    results = collection.query(query_embeddings=[embedding(query)], n_results=min(limit, collection.count()), include=["documents", "metadatas", "distances"])
+    return [
+        {"id": identifier, "text": document, "metadata": metadata, "distance": distance}
+        for identifier, document, metadata, distance in zip(results["ids"][0], results["documents"][0], results["metadatas"][0], results["distances"][0])
+    ]
