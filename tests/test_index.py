@@ -37,3 +37,27 @@ def test_embedding_is_deterministic_and_nonzero():
     assert embedding("구리 작업환경측정") == embedding("구리 작업환경측정")
     assert sum(value * value for value in embedding("구리 작업환경측정")) > 0.99
 
+
+
+def test_reopening_collections_does_not_write_configuration(tmp_path, monkeypatch):
+    import chromadb.api.models.Collection as collection_module
+
+    db = tmp_path / "chroma"
+    open_collections(db)
+    calls = []
+    original = collection_module.Collection.modify
+    monkeypatch.setattr(collection_module.Collection, "modify", lambda self, **kwargs: calls.append(kwargs) or original(self, **kwargs))
+    open_collections(db)
+    assert calls == []
+
+
+def test_older_collection_gets_hnsw_batching(tmp_path):
+    import chromadb
+
+    db = tmp_path / "chroma"
+    client = chromadb.PersistentClient(path=str(db))
+    client.get_or_create_collection("metadata", configuration={"hnsw": {"space": "cosine"}}, metadata={"hnsw:space": "cosine", "embedding_version": "char-ngrams-blake2b-384-v1"})
+    open_collections(db)
+    reopened = chromadb.PersistentClient(path=str(db)).get_collection("metadata")
+    hnsw = reopened.schema.serialize_to_json()["keys"]["#embedding"]["float_list"]["vector_index"]["config"]["hnsw"]
+    assert (hnsw["batch_size"], hnsw["sync_threshold"]) == (100_000, 100_000)
