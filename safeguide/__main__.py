@@ -17,6 +17,34 @@ from .documents import download_pdf
 from .metadata import load_metadata, metadata_path
 from .table_pipeline import extract_table_candidates, render_table_review_images, save_review_markdown, save_table_review_json
 from .semantic_index import cleanup_deleted_source_vectors, index_semantic_chunks
+from .evaluation import evaluate_cases, format_report_markdown, load_evaluation_cases
+
+
+def run_evaluation(cases_path: Path, *, top_k: int, only: list[str] | None = None) -> dict:
+    """Run evaluation cases against the real pipeline (prepares PDFs as needed)."""
+    from .answer import answer_all_guides
+    from .llm import chat_key_name, has_chat_key
+    from .service import answer_for_guide, prepare_guide
+
+    if not has_chat_key():
+        raise SystemExit(f"{chat_key_name()} is required to run the evaluation")
+    cases = load_evaluation_cases(cases_path)
+    if only:
+        cases = [case for case in cases if case["id"] in only]
+    records, _, _ = load_metadata(metadata_path())
+    by_number = {item["techGdlnNo"]: item for item in records}
+
+    def answerer(case: dict) -> dict:
+        print(f"[{case['id']}] {case['question']}", flush=True)
+        if case["guide_no"] is None:
+            return answer_all_guides(case["question"], top_k=max(4, top_k))
+        item = by_number.get(case["guide_no"])
+        if item is None:
+            raise ValueError("guide number is not in local metadata")
+        prepare_guide(item)
+        return answer_for_guide(item, case["question"], top_k=top_k)
+
+    return evaluate_cases(cases, answerer)
 
 
 def main() -> None:
@@ -52,6 +80,11 @@ def main() -> None:
     semantic_command.add_argument("--progress", type=Path, default=Path("data/semantic_index_v2_progress.json"))
     semantic_command.add_argument("--failed-only", action="store_true", help="Retry only chunks recorded as failed")
     semantic_command.add_argument("--prune-deleted-sources", action="store_true", help="Remove semantic vectors whose source PDF chunk was deleted")
+    evaluate_command = commands.add_parser("evaluate", help="Score answers against data/evaluation_cases.json")
+    evaluate_command.add_argument("--cases", type=Path, default=Path("data/evaluation_cases.json"))
+    evaluate_command.add_argument("--top-k", type=int, default=5)
+    evaluate_command.add_argument("--only", nargs="+", help="Run only these case ids")
+    evaluate_command.add_argument("--output", type=Path, default=Path("data/eval_report"), help="Writes <output>.json and <output>.md")
     args = parser.parse_args()
     if args.command == "collect":
         records, total, source = collect(args.source)
@@ -104,6 +137,13 @@ def main() -> None:
         if removed is not None:
             result["deleted_source_vectors_removed"] = removed
         print(json.dumps(result, ensure_ascii=False))
+    elif args.command == "evaluate":
+        report = run_evaluation(args.cases, top_k=args.top_k, only=args.only)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.with_suffix(".json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        markdown = format_report_markdown(report)
+        args.output.with_suffix(".md").write_text(markdown, encoding="utf-8")
+        print(markdown)
     else:
         print(json.dumps(answer_question(args.question, guide_no=args.guide_no, top_k=args.top_k), ensure_ascii=False, indent=2))
 

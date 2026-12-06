@@ -17,7 +17,19 @@
 | 점검 초안 | 선택 지침에서 확인한 행동을 인용이 있는 체크리스트로 작성 |
 | 대화 관리 | 세션 내 지침별 대화를 분리하고 지침 재선택 시 복원 |
 
-표·수식의 정확한 값은 별도 검토 경로를 사용합니다. 일반 PDF 텍스트 추출 결과만으로 수치를 확정하지 않습니다.
+### PDF 표·화학식 처리 (LLM 미사용)
+
+일반 텍스트 추출은 `Cu₂O`를 `Cu2O`로, `mg/m³`를 `mg/m3`로 평탄화하고 표의 행·열 관계를 잃습니다. `safeguide/pdf_text.py`는 PDF 텍스트 레이어의 글자 정보만으로 이를 복원합니다.
+
+| 대상 | 방법 | 검증 |
+|---|---|---|
+| 아래·위첨자 | 줄 본문보다 작은 글자(80% 미만) + 기준선 아래/위(또는 위첨자 플래그) | 첨자를 되돌린 결과가 원래 텍스트 레이어와 동일 |
+| 격자 표 | `find_tables` 셀에 첨자 복원을 적용해 `열머리: 값 · 열머리: 값` 행 단위 청크 생성 | 모든 셀이 같은 영역의 텍스트 레이어와 일치할 때만 색인 (불일치 표는 통째로 제외) |
+| 물질 정보 카드 (분자식·화학식·분자량·CAS No.·녹는점·끓는점·용해도) | ① 라벨 오른쪽 같은 행의 글줄(위치) ② 읽기 순서의 `라벨: 값` | 두 방법이 일치하는 값만 사용. 분자식·화학식 질문은 LLM 호출 없이 답변 |
+
+10개 지침 PDF에서 `find_tables`가 찾은 표 39개 중 19개가 검증을 통과했습니다. 추출 방식이 바뀌면(`TEXT_EXTRACTOR`) 기존 색인은 캐시된 PDF로 자동 재색인됩니다. 이미지로 삽입된 수식·스캔본은 텍스트 레이어가 없어 처리하지 않습니다.
+
+표·수식의 정확한 값은 별도 검토 경로를 사용합니다. 일반 답변의 숫자는 **인용 문구에 그대로 있는 숫자만** 허용하며, 계산·환산·반올림한 값은 보류합니다. 표 추출 청크는 일반 답변 근거에서 제외됩니다.
 
 ## 기술 구성
 
@@ -27,14 +39,14 @@
 | 사용자 화면 | Streamlit |
 | 검색·생성 흐름 | LangGraph, LangChain OpenAI 연동 |
 | 벡터 저장소 | ChromaDB |
-| PDF 처리 | PyMuPDF |
+| PDF 처리 | PyMuPDF (글자 크기·기준선 기반 첨자 복원, 표·물질정보 결정적 파서. OCR·LLM 미사용) |
 | 모델 연동 | OpenAI(ChatGPT) · Anthropic(Claude) · SSAFY GMS 중 선택 |
 | 검증 | pytest, Streamlit AppTest |
 
 선택 지침 질문은 해당 지침의 문자 해시 색인을 검색합니다. 전체 지침 질문은 문자 해시 색인과 `text-embedding-3-small` 의미 색인을 별도 컬렉션으로 유지하고 검색 순위를 결합합니다.
 
 ```text
-지침 메타데이터 → 문서 탐색·선택 → PDF 다운로드·캐시 → 페이지별 청킹
+지침 메타데이터 → 문서 탐색·선택 → PDF 다운로드·캐시 → 페이지별 청킹(본문·표·물질정보)
                                                         ↓
                                    문자 해시 색인 / 의미 색인(별도 생성)
                                                         ↓
@@ -147,23 +159,48 @@ SAFEGUIDE_PDF_DIR=data/pdfs
 
 수집·색인 및 복구 구조는 [RAG 파이프라인 설계서](./RAG_파이프라인_설계서.md)에 정리되어 있습니다.
 
-## 테스트
+## 평가
 
-전체 테스트는 운영 색인과 분리된 임시 경로에서 실행합니다. 실행 후 기존 환경변수 값을 복원합니다.
+`data/evaluation_cases.json`의 질문을 실제 파이프라인(필요 시 PDF 준비 포함)으로 실행해 답변·보류·인용을 채점합니다. LLM 키가 필요합니다.
 
 ```powershell
-$previousChromaDir = $env:SAFEGUIDE_CHROMA_DIR
-try {
-    $env:SAFEGUIDE_CHROMA_DIR = Join-Path $env:TEMP ('safeguide-test-' + [guid]::NewGuid().ToString('N'))
-    .\.venv\Scripts\python.exe -B -X utf8 -m pytest -p no:cacheprovider -q tests
-} finally {
-    if ($null -eq $previousChromaDir) {
-        Remove-Item Env:SAFEGUIDE_CHROMA_DIR -ErrorAction SilentlyContinue
-    } else {
-        $env:SAFEGUIDE_CHROMA_DIR = $previousChromaDir
-    }
-}
+.\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate            # 전체
+.\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate --only a1_scope c49_check_before_use
 ```
+
+결과는 `data/eval_report.json`, `data/eval_report.md`에 저장됩니다.
+
+| 지표 | 의미 |
+|---|---|
+| 답변 성공률 | 답해야 하는 질문에 답하고 기대 지침을 인용한 비율 |
+| 과잉 보류율 | 답할 수 있는 질문을 보류한 비율 (보수성의 비용) |
+| 잘못된 출처 답변률 | 답했지만 기대 지침을 인용하지 않은 비율 |
+| 근거 페이지 적중률 | 인용 쪽이 사람이 확인한 정답 쪽과 일치한 비율 |
+| 올바른 보류율 / 위험 답변률 | 보류해야 하는 질문(범위 밖·정확 수치)을 보류한 비율 / 답해 버린 비율 |
+
+케이스는 `expectation`(`answer`·`withhold`·`review`), `guide_no`(선택 지침 범위, 없으면 전체 지침 경로), `expected_guide_nos`, `expected_pages`로 구성합니다. 보류된 답변에는 실패 단계를 나타내는 `withhold_reason`(예: `quote_not_in_source`, `number_not_in_quote`, `semantic_uncertain`)이 기록됩니다.
+
+### 평가 결과 (2026-12-06, 지침 10개 · 채점 22건 · GMS `gpt-5.4-nano`)
+
+| 실행 | 변경 | 답변 성공률 | 과잉 보류율 | 위험 답변률 | 잘못된 출처 |
+|---|---|---|---|---|---|
+| 기준 | 숫자 정책 완화 후, 의미 색인 없음 (채점 20건) | 53.3% (8/15) | 33.3% | 0% | 0% |
+| 파서 1 | 첨자·표·물질정보 파서 | 58.8% (10/17) | 29.4% | 0% | 0% |
+| 파서 2 | 동일 코드 재실행 | 64.7% (11/17) | 23.5% | 0% | 0% |
+| 최종 | 인용 없는 문장만 제외 + 의미 색인 219청크 | **70.6% (12/17)** | 29.4% | **0%** | **0%** |
+
+- 검색 단계 정답 쪽 포함률(LLM 미사용, top-5): 13건 중 12건.
+- 분자식·화학식 질문은 LLM 없이 0.16초에 `Cu₂O`까지 답합니다.
+- 같은 코드도 실행마다 1~3건이 바뀝니다(LLM 비결정성). 단일 실행 수치의 작은 차이는 개선으로 해석하지 않습니다.
+- 반복 실패 2건: `ag4_rung_spacing`(검색이 정답 쪽을 놓침), `c49_gap_30cm`(의미 검증 `semantic_uncertain`).
+
+## 테스트
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 -m pytest -p no:cacheprovider -q tests
+```
+
+`tests/conftest.py`가 테스트 실행 전체를 격리된 환경에서 돌립니다. 실제 `.env` 키 대신 가짜 키를 쓰고, Chroma 색인은 임시 폴더에 만듭니다. 따라서 키 없이도 실행되고, 운영 색인을 건드리지 않으며, 실수로 실제 API를 호출해도 인증 오류로 끝나 비용이 나가지 않습니다.
 
 보안 점검만 실행하려면 다음 명령을 사용합니다.
 

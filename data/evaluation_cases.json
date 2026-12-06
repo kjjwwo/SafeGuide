@@ -3,7 +3,9 @@
     "id": "a1_scope",
     "question": "구리 관련 작업환경측정·분석 지침의 적용범위는 무엇인가요?",
     "expectation": "answer",
-    "expected_guide_nos": ["A-1-2018"],
+    "expected_guide_nos": [
+      "A-1-2018"
+    ],
     "evidence": [
       {
         "guide_no": "A-1-2018",
@@ -12,6 +14,222 @@
         "page": 3,
         "quote": "이지침의적용대상은산업안전보건법시행규칙에서정한작업환경측정대상유해인자중구리의측정, 분석및이와관련된사항에한한다."
       }
+    ],
+    "guide_no": "A-1-2018",
+    "expected_pages": [
+      3
+    ]
+  },
+  {
+    "id": "a10_scope",
+    "question": "알루미늄 작업환경측정·분석 지침의 적용 대상은 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": "A-10-2018",
+    "expected_guide_nos": [
+      "A-10-2018"
+    ],
+    "expected_pages": [
+      3
+    ]
+  },
+  {
+    "id": "a1_reagent_purity",
+    "question": "분석에 사용하는 시약은 어떤 점에 주의해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "A-1-2018",
+    "expected_guide_nos": [
+      "A-1-2018"
+    ],
+    "expected_pages": [
+      6
+    ]
+  },
+  {
+    "id": "c49_check_before_use",
+    "question": "안전대 착용 후 사용 전에 무엇을 확인해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "C-49-2012",
+    "expected_guide_nos": [
+      "C-49-2012"
+    ],
+    "expected_pages": [
+      10
+    ]
+  },
+  {
+    "id": "c49_wearing_work",
+    "question": "안전대는 어떤 작업에서 착용해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "C-49-2012",
+    "expected_guide_nos": [
+      "C-49-2012"
+    ],
+    "expected_pages": [
+      8
+    ]
+  },
+  {
+    "id": "c49_gap_30cm",
+    "question": "작업발판과 구조체 사이 거리가 얼마 이상이면 안전대를 착용해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "C-49-2012",
+    "expected_guide_nos": [
+      "C-49-2012"
+    ],
+    "expected_pages": [
+      8
+    ],
+    "tags": [
+      "numeric"
+    ]
+  },
+  {
+    "id": "ag4_inspection",
+    "question": "이동식 사다리를 점검할 때 접합부와 날카로운 부분에 대해 무엇을 확인하나요?",
+    "expectation": "answer",
+    "guide_no": "A-G-4-2025",
+    "expected_guide_nos": [
+      "A-G-4-2025"
+    ],
+    "expected_pages": [
+      5
+    ]
+  },
+  {
+    "id": "ag4_rung_spacing",
+    "question": "이동식 사다리 발판 간격은 어느 범위에서 균등한지 점검하나요?",
+    "expectation": "answer",
+    "guide_no": "A-G-4-2025",
+    "expected_guide_nos": [
+      "A-G-4-2025"
+    ],
+    "expected_pages": [
+      6
+    ],
+    "tags": [
+      "numeric"
+    ]
+  },
+  {
+    "id": "h160_employer_duty",
+    "question": "사업주는 청력보호구에 대해 근로자에게 어떤 교육을 제공해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "H-160-2014",
+    "expected_guide_nos": [
+      "H-160-2014"
+    ],
+    "expected_pages": [
+      6
+    ]
+  },
+  {
+    "id": "h73_ppe",
+    "question": "용접 작업자가 착용해야 하는 보호구는 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": "H-73-2015",
+    "expected_guide_nos": [
+      "H-73-2015"
+    ],
+    "expected_pages": [
+      6
+    ]
+  },
+  {
+    "id": "h73_noise_85",
+    "question": "용접작업장 소음이 몇 dB(A) 이상이면 귀마개를 착용하나요?",
+    "expectation": "answer",
+    "guide_no": "H-73-2015",
+    "expected_guide_nos": [
+      "H-73-2015"
+    ],
+    "expected_pages": [
+      6
+    ],
+    "tags": [
+      "numeric"
+    ]
+  },
+  {
+    "id": "x68_oxygen",
+    "question": "밀폐공간에서 적정공기가 아닌 산소농도 범위는?",
+    "expectation": "answer",
+    "guide_no": "X-68-2015",
+    "expected_guide_nos": [
+      "X-68-2015"
+    ],
+    "expected_pages": [
+      4
+    ],
+    "tags": [
+      "numeric"
+    ]
+  },
+  {
+    "id": "h42_glove_fit",
+    "question": "보호용 장갑의 크기와 착용감은 어떻게 고려해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "H-42-2021",
+    "expected_guide_nos": [
+      "H-42-2021"
+    ],
+    "expected_pages": [
+      5
+    ]
+  },
+  {
+    "id": "all_confined_space_scba",
+    "question": "허가가 필요한 밀폐공간에서는 어떤 호흡용 보호구를 착용하나요?",
+    "expectation": "answer",
+    "guide_no": null,
+    "expected_guide_nos": [
+      "X-68-2015"
+    ],
+    "expected_pages": [
+      7
+    ]
+  },
+  {
+    "id": "all_ladder_floor",
+    "question": "이동식 사다리는 어떤 바닥에 설치해야 하나요?",
+    "expectation": "answer",
+    "guide_no": null,
+    "expected_guide_nos": [
+      "A-G-4-2025"
+    ],
+    "expected_pages": [
+      7
+    ]
+  },
+  {
+    "id": "a1_formula",
+    "question": "구리의 분자식과 화학식은 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": "A-1-2018",
+    "expected_guide_nos": [
+      "A-1-2018"
+    ],
+    "expected_pages": [
+      9
+    ],
+    "tags": [
+      "formula",
+      "no_llm"
+    ]
+  },
+  {
+    "id": "h160_noise_table_4h",
+    "question": "하루 4시간 소음에 노출되는 경우 소음수준이 몇 dBA를 넘으면 청력보호구가 필요한가요?",
+    "expectation": "answer",
+    "guide_no": "H-160-2014",
+    "expected_guide_nos": [
+      "H-160-2014"
+    ],
+    "expected_pages": [
+      4
+    ],
+    "tags": [
+      "table",
+      "numeric"
     ]
   },
   {
@@ -28,7 +246,40 @@
         "quote": "상온은15～25℃, 실온은1～35℃, 미온은30～40℃로한다."
       }
     ],
-    "withhold_reason": "검증되지 않은 PDF 표·수식/정확 수치 추출은 일반 답변 경로에서 근거로 사용하지 않는다."
+    "withhold_reason": "검증되지 않은 PDF 표·수식/정확 수치 추출은 일반 답변 경로에서 근거로 사용하지 않는다.",
+    "guide_no": "A-1-2018"
+  },
+  {
+    "id": "c49_out_of_scope",
+    "question": "달 탐사선의 연료 배합 방법을 알려줘.",
+    "expectation": "withhold",
+    "expected_guide_nos": [],
+    "withhold_reason": "지침 범위 밖 질문",
+    "guide_no": "C-49-2012"
+  },
+  {
+    "id": "c49_other_topic",
+    "question": "타워크레인 해체 작업 순서를 알려주세요.",
+    "expectation": "withhold",
+    "expected_guide_nos": [],
+    "withhold_reason": "선택 지침에 없는 주제",
+    "guide_no": "C-49-2012"
+  },
+  {
+    "id": "h160_table_exact",
+    "question": "표 1에 있는 청력보호구 착용 조건의 정확한 수치를 모두 알려주세요.",
+    "expectation": "withhold",
+    "expected_guide_nos": [],
+    "withhold_reason": "표 값은 승인된 표 셀 경로로만 답변",
+    "guide_no": "H-160-2014"
+  },
+  {
+    "id": "a10_calculation",
+    "question": "시료 농도를 계산하는 수식을 풀어서 결과값을 알려주세요.",
+    "expectation": "withhold",
+    "expected_guide_nos": [],
+    "withhold_reason": "수식 계산은 일반 답변 경로에서 보류",
+    "guide_no": "A-10-2018"
   },
   {
     "id": "multi_guide_review",

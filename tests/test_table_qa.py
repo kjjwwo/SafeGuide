@@ -13,27 +13,18 @@ ITEM = {
 }
 
 
-def test_formula_answer_requires_pdf_text_and_visual_agreement(monkeypatch):
-    monkeypatch.setattr(table_qa, "_extract_formula_evidence", lambda item: (9, "Cu", "Cu,CuO,Cu2O", b"image"))
-
-    class Model:
-        def __init__(self, chemical):
-            self.chemical = chemical
-
-        def invoke(self, messages):
-            assert messages[1][1][1]["image_url"]["url"].startswith("data:image/png;base64,")
-            return type("Response", (), {"content": json.dumps({"molecular_formula": "Cu", "chemical_formula": self.chemical})})()
-
-    question = "구리의 분자식과 화학식은?"
-    valid = table_qa.answer_formula_question(question, ITEM, model=Model("Cu,CuO,Cu2O"))
+def test_formula_answer_uses_cross_checked_card_without_a_model(monkeypatch):
+    monkeypatch.setattr(table_qa, "_extract_formula_evidence", lambda item: (9, "Cu", "Cu,CuO,Cu₂O"))
+    valid = table_qa.answer_formula_question("구리의 분자식과 화학식은?", ITEM)
     assert valid["status"] == "answered"
-    assert "CuO" in valid["answer"]
-    assert valid["citations"][0]["page"] == 9
-    assert valid["citations"][0]["url"] == ITEM["fileDownloadUrl"]
+    assert "Cu₂O" in valid["answer"]
+    assert (valid["citations"][0]["page"], valid["citations"][0]["url"]) == (9, ITEM["fileDownloadUrl"])
 
-    mismatch = table_qa.answer_formula_question(question, ITEM, model=Model("CuO"))
-    assert mismatch["status"] == "needs_manual_review"
-    assert mismatch["citations"] == []
+
+def test_formula_answer_withholds_when_readings_disagree(monkeypatch):
+    monkeypatch.setattr(table_qa, "_extract_formula_evidence", lambda item: None)
+    result = table_qa.answer_formula_question("구리의 분자식은?", ITEM)
+    assert (result["status"], result["citations"]) == ("needs_manual_review", [])
 
 
 def test_formula_line_parses_the_local_pdf_text_shape():

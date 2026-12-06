@@ -15,6 +15,29 @@ from .llm import chat_model
 
 INSUFFICIENT = "확인된 원문 근거가 부족하여 답변을 보류합니다."
 MAX_DOCUMENT_DISTANCE = 0.85
+# Explicit requests for a table cell, formula or exact value.  "표" must start a
+# word so that 대표·발표·표시·표준 do not trigger a withhold.
+EXACT_TABLE_REQUEST = re.compile(r"(?<![가-힣])표\s*\d|(?<![가-힣])표(?:의|에서|에)(?=\s|$)|수식|계산|정확한\s*(?:수치|값)")
+
+
+class Rejected(ValueError):
+    """A deliberate withhold with a short, safe reason code.
+
+    Codes never contain model output or request details, so they can be shown
+    in the UI and stored in evaluation reports.
+    """
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def _rejection_code(error: Exception, default: str) -> str:
+    if isinstance(error, Rejected):
+        return error.code
+    if isinstance(error, json.JSONDecodeError):
+        return "model_output_invalid"
+    return default
 
 
 class QAState(TypedDict, total=False):
@@ -28,6 +51,8 @@ class QAState(TypedDict, total=False):
     citations: list[dict]
     claims: list[dict]
     status: str
+    withhold_reason: str
+    dropped_uncited_claims: int
 
 
 def _source_records(evidence: list[dict]) -> list[dict]:
@@ -53,7 +78,7 @@ def _json(content: str) -> dict:
         text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
     value = json.loads(text)
     if not isinstance(value, dict):
-        raise ValueError("Model response must be a JSON object")
+        raise Rejected("model_output_invalid", "Model response must be a JSON object")
     return value
 
 
@@ -61,62 +86,95 @@ def _normal(value: str) -> str:
     return "".join(value.split())
 
 
-def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer") -> tuple[str, list[dict], list[dict]]:
-    """Verify quote existence and provenance; semantic support is checked separately."""
+GUIDE_NUMBER = re.compile(r"\b[A-Z]-\d+-\d{4}\b")
+CITATION_MARK = re.compile(r"\[\d+\]")
+
+
+def _numeric_tokens(text: str) -> set[str]:
+    """Numbers as written, ignoring citation marks, guide numbers and thousands separators."""
+    text = GUIDE_NUMBER.sub(" ", CITATION_MARK.sub(" ", text))
+    return {token.replace(",", "") for token in re.findall(r"\d+(?:[.,]\d+)*", text)}
+
+
+def _check_claim_numbers(text: str, quotes: list[str]) -> None:
+    """A claim may state a number only if a cited quote contains that exact number.
+
+    The quote itself is already verified verbatim against the PDF page, so a
+    copied number is grounded; a computed, converted or invented one is not.
+    Table chunks never reach this path (``_source_records`` drops them).
+    """
+    unsupported = _numeric_tokens(text) - set().union(*(_numeric_tokens(quote) for quote in quotes))
+    if unsupported:
+        raise Rejected("number_not_in_quote", "Claim states a number absent from its cited quotes")
+
+
+def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer") -> tuple[str, list[dict], list[dict], int]:
+    """Verify quote existence and provenance; semantic support is checked separately.
+
+    A sentence with no inline citation at all (typically framing such as "다음과
+    같습니다") is dropped and counted rather than failing the whole answer.  A
+    sentence that *does* cite a source must verify completely: a mismatched
+    quote or unknown source still withholds everything, because it suggests
+    fabricated evidence.  Returns ``(answer, citations, claims, dropped)``.
+    """
     payload = _json(content)
     answer, claims = payload.get("answer"), payload.get("claims")
+    if claims == []:
+        # The model itself found nothing in the excerpts that answers the question.
+        raise Rejected("model_found_no_support", "Model returned no claims")
     if not isinstance(answer, str) or not answer.strip() or not isinstance(claims, list) or not claims:
-        raise ValueError("Answer needs structured claims")
+        raise Rejected("model_output_invalid", "Answer needs structured claims")
     checked_claims: list[dict] = []
+    dropped = 0
     used_numbers: set[int] = set()
     rendered: list[str] = []
     for claim in claims:
         if not isinstance(claim, dict):
-            raise ValueError("Claim must be an object")
+            raise Rejected("model_output_invalid", "Claim must be an object")
         text, evidence = claim.get("text"), claim.get("evidence")
-        if not isinstance(text, str) or not text.strip() or not isinstance(evidence, list) or not evidence:
-            raise ValueError("Claim needs text and evidence")
+        if not isinstance(text, str) or not text.strip():
+            raise Rejected("model_output_invalid", "Claim needs text")
         numbers = {int(number) for number in re.findall(r"\[(\d+)\]", text)}
         if not numbers:
-            raise ValueError("Each claim needs an inline citation")
+            dropped += 1  # uncited sentence: never shown, never fails the answer
+            continue
+        if not isinstance(evidence, list) or not evidence:
+            raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
         checked_evidence: list[dict] = []
         for item in evidence:
             if not isinstance(item, dict):
-                raise ValueError("Evidence must be an object")
+                raise Rejected("model_output_invalid", "Evidence must be an object")
             number, quote = item.get("number"), item.get("quote")
             if type(number) is not int or number not in numbers or not 1 <= number <= len(sources):
-                raise ValueError("Claim cites an unknown source")
+                raise Rejected("citation_unknown_source", "Claim cites an unknown source")
             if not isinstance(quote, str) or not 8 <= len(_normal(quote)) <= 400:
-                raise ValueError("Evidence quote is missing or too short")
+                raise Rejected("quote_length_invalid", "Evidence quote is missing or too short")
             source = sources[number - 1]
             if _normal(quote) not in _normal(source["text"]):
-                raise ValueError("Evidence quote is absent from the cited page")
+                raise Rejected("quote_not_in_source", "Evidence quote is absent from the cited page")
             checked_evidence.append({"number": number, "quote": quote, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]})
         if numbers != {item["number"] for item in checked_evidence}:
-            raise ValueError("Every inline citation needs evidence")
+            raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
+        _check_claim_numbers(text, [item["quote"] for item in checked_evidence])
         used_numbers.update(numbers)
         rendered.append(text.strip())
         checked_claims.append({"text": text.strip(), "evidence": checked_evidence})
+    if not checked_claims:
+        raise Rejected("no_cited_claim", "No claim carries an inline citation")
     # Only checked claims are rendered.  The model's separate answer field may
     # paraphrase them; never show that unverified free-form text to the user.
     answer = "\n".join(rendered)
     if re.search(r"https?://", answer):
-        raise ValueError("Answer contains an unverified inline URL")
-    # Numeric table content is never allowed through the general text route.
-    # Approved cells have a dedicated, PDF-hash-bound table route instead.
-    if mode == "answer" and re.search(r"\d", re.sub(r"\[\d+\]", "", answer)):
-        raise ValueError("Numeric claims require the approved table-cell route")
+        raise Rejected("unverified_url", "Answer contains an unverified inline URL")
     known_numbers = {source["guide_no"] for source in sources}
-    if any(number not in known_numbers for number in re.findall(r"\b[A-Z]-\d+-\d{4}\b", answer)):
-        raise ValueError("Answer contains an unverified guide number")
+    if any(number not in known_numbers for number in GUIDE_NUMBER.findall(answer)):
+        raise Rejected("unverified_guide_number", "Answer contains an unverified guide number")
     if mode == "checklist":
         lines = [line.strip() for line in answer.splitlines() if line.strip()]
         if not lines or any(not line.startswith("- [ ]") for line in lines):
-            raise ValueError("Each checklist claim must be an action item")
-        if re.search(r"\d", re.sub(r"\[\d+\]", "", answer)):
-            raise ValueError("Checklist contains unverified numeric quantities")
+            raise Rejected("checklist_format", "Each checklist claim must be an action item")
     citations = [{"number": index, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]} for index, source in enumerate(sources, start=1) if index in used_numbers]
-    return answer.strip(), citations, checked_claims
+    return answer.strip(), citations, checked_claims, dropped
 
 
 def _verify_claims_semantically(claims: list[dict], *, llm) -> None:
@@ -127,9 +185,13 @@ def _verify_claims_semantically(claims: list[dict], *, llm) -> None:
             ("system", "You are a conservative entailment checker. Decide only whether the supplied source quotes support the claim. A quote merely existing is not support. Reject reversed polarity, added prohibition or obligation, added condition, unrelated statements, and uncertainty. KOSHA GUIDE is technical guidance, not itself a legal obligation. Return ONLY JSON: {\"verdict\":\"supported\"|\"contradicted\"|\"uncertain\"}. Use supported only when the claim follows directly from the quotes."),
             ("human", f"CLAIM:\n{claim['text']}\n\nSOURCE QUOTES:\n{evidence}"),
         ]
-        response = llm.invoke(messages)
-        if _json(str(response.content)).get("verdict") != "supported":
-            raise ValueError("Claim is not semantically supported")
+        try:
+            verdict = _json(str(llm.invoke(messages).content)).get("verdict")
+        except Exception:
+            raise Rejected("semantic_check_error", "Semantic checker failed") from None
+        if verdict != "supported":
+            label = verdict if verdict in {"contradicted", "uncertain"} else "invalid"
+            raise Rejected(f"semantic_{label}", "Claim is not semantically supported")
 
 
 def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=None):
@@ -141,26 +203,30 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
     def generate_node(state: QAState) -> QAState:
         sources = _source_records(state.get("evidence", []))
         if not sources:
-            return {"answer": INSUFFICIENT, "citations": [], "claims": [], "status": "insufficient_evidence"}
-        if re.search(r"표\s*\d|표의|표에|수식|계산|정확한\s*(수치|값)", state["question"]):
-            return {"answer": "표·수식의 정확한 값은 PDF 텍스트 추출만으로 확인할 수 없어 답변을 보류합니다.", "citations": [], "claims": [], "status": "needs_manual_review"}
+            return {"answer": INSUFFICIENT, "citations": [], "claims": [], "status": "insufficient_evidence", "withhold_reason": "no_usable_sources"}
+        if EXACT_TABLE_REQUEST.search(state["question"]):
+            return {"answer": "표·수식의 정확한 값은 PDF 텍스트 추출만으로 확인할 수 없어 답변을 보류합니다.", "citations": [], "claims": [], "status": "needs_manual_review", "withhold_reason": "exact_table_request"}
         context = "\n\n".join(f"[{index}] title={source['title']}\nguide_no={source['guide_no']}\npage={source['page']}\nPDF text={source['text'][:1600]}" for index, source in enumerate(sources, start=1))
-        checklist = " For checklist mode, every claim must be one '- [ ]' action item. Do not use numeric values or formulas." if state.get("mode") == "checklist" else ""
+        checklist = " For checklist mode, every claim must be one '- [ ]' action item. Do not use formulas." if state.get("mode") == "checklist" else ""
         messages = [
-            ("system", "Answer Korean safety questions using ONLY supplied PDF excerpts. KOSHA GUIDE is technical guidance, not itself a legal obligation. Do not infer table/formula values. Return ONLY JSON: {\"answer\":\"exact concatenation of claim texts\",\"claims\":[{\"text\":\"one factual claim with [source-number]\",\"evidence\":[{\"number\":1,\"quote\":\"8-400 character contiguous verbatim source quote\"}]}]}. Each factual claim needs its own evidence object for every inline citation. Do not add text outside claims." + checklist),
+            ("system", "Answer Korean safety questions using ONLY supplied PDF excerpts. KOSHA GUIDE is technical guidance, not itself a legal obligation. Do not infer table/formula values. A claim may contain a number only if that exact number appears in its evidence quote; never compute, convert or round numbers. Return ONLY JSON: {\"answer\":\"exact concatenation of claim texts\",\"claims\":[{\"text\":\"one factual claim with [source-number]\",\"evidence\":[{\"number\":1,\"quote\":\"8-400 character contiguous verbatim source quote\"}]}]}. Each factual claim needs its own evidence object for every inline citation. Do not add text outside claims." + checklist),
             ("human", f"Question: {state['question']}\n\nPDF excerpts:\n{context}"),
         ]
+        def withhold(reason: str) -> QAState:
+            return {"answer": INSUFFICIENT, "citations": [], "claims": [], "status": "insufficient_evidence", "withhold_reason": reason}
+
         try:
             llm = model or chat_model()
             response = llm.invoke(messages)
-            answer, citations, claims = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"))
         except Exception:
-            return {"answer": INSUFFICIENT, "citations": [], "claims": [], "status": "insufficient_evidence"}
+            # Provider errors can carry request details: keep only the category.
+            return withhold("model_error")
         try:
+            answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"))
             _verify_claims_semantically(claims, llm=llm)
-        except Exception:
-            return {"answer": INSUFFICIENT, "citations": [], "claims": [], "status": "insufficient_evidence"}
-        return {"answer": answer, "citations": citations, "claims": claims, "status": "answered"}
+        except Exception as error:
+            return withhold(_rejection_code(error, "verification_failed"))
+        return {"answer": answer, "citations": citations, "claims": claims, "status": "answered", "dropped_uncited_claims": dropped}
 
     graph = StateGraph(QAState)
     graph.add_node("retrieve", retrieve_node)
@@ -171,14 +237,23 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
     return graph.compile()
 
 
+def _result(state: QAState) -> dict:
+    evidence = state.get("evidence", [])
+    result = {"answer": state["answer"], "citations": state["citations"], "claims": state.get("claims", []), "status": state["status"], "retrieved_count": len(evidence), "usable_pdf_count": len(_source_records(evidence))}
+    if state.get("withhold_reason"):
+        result["withhold_reason"] = state["withhold_reason"]
+    if state.get("dropped_uncited_claims"):
+        result["dropped_uncited_claims"] = state["dropped_uncited_claims"]
+    return result
+
+
 def answer_question(question: str, *, guide_no: str | None = None, top_k: int = 5, chroma_dir: Path | None = None, model=None, retrieval_query: str | None = None, mode: str = "answer") -> dict:
     if not question.strip():
         raise ValueError("A nonempty question is required")
     if mode not in {"answer", "checklist"}:
         raise ValueError("Unsupported answer mode")
     result = build_answer_graph(chroma_dir=chroma_dir, model=model).invoke({"question": question, "retrieval_query": retrieval_query or question, "guide_no": guide_no, "top_k": top_k, "mode": mode})
-    evidence = result.get("evidence", [])
-    return {"answer": result["answer"], "citations": result["citations"], "claims": result.get("claims", []), "status": result["status"], "retrieved_count": len(evidence), "usable_pdf_count": len(_source_records(evidence))}
+    return _result(result)
 
 
 def answer_all_guides(question: str, *, top_k: int = 8, chroma_dir: Path | None = None, model=None, semantic_embedder=None) -> dict:
@@ -200,7 +275,6 @@ def answer_all_guides(question: str, *, top_k: int = 8, chroma_dir: Path | None 
         )
     except RuntimeError as error:
         if str(error) == "semantic index is not ready":
-            return {"answer": "전체 지침 의미 색인이 준비되지 않아 답변을 보류합니다.", "citations": [], "claims": [], "status": "semantic_index_unavailable", "retrieved_count": 0, "usable_pdf_count": 0}
+            return {"answer": "전체 지침 의미 색인이 준비되지 않아 답변을 보류합니다.", "citations": [], "claims": [], "status": "semantic_index_unavailable", "withhold_reason": "semantic_index_unavailable", "retrieved_count": 0, "usable_pdf_count": 0}
         raise
-    evidence = result.get("evidence", [])
-    return {"answer": result["answer"], "citations": result["citations"], "claims": result.get("claims", []), "status": result["status"], "retrieved_count": len(evidence), "usable_pdf_count": len(_source_records(evidence))}
+    return _result(result)
