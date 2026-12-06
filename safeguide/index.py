@@ -38,17 +38,40 @@ def index_text(item: dict[str, str]) -> str:
     return "\n".join((f"KOSHA GUIDE 제목: {item['techGdlnNm']}", f"규정번호: {item['techGdlnNo']}", f"고시일: {item['techGdlnOfancYmd']}", f"원문 URL: {item['fileDownloadUrl']}"))
 
 
+HNSW_BATCHING = {"batch_size": 100_000, "sync_threshold": 100_000}
+
+
+def _ensure_hnsw_batching(collection) -> None:
+    """Write the HNSW batching settings only when they differ.
+
+    open_collections() runs on every search, so an unconditional modify() made
+    each read a SQLite write and could fail with "database is locked" while
+    another client on the same path was still writing.
+    """
+    if any(_stored_hnsw(collection).get(key) != value for key, value in HNSW_BATCHING.items()):
+        collection.modify(configuration={"hnsw": dict(HNSW_BATCHING)})
+
+
+def _stored_hnsw(collection) -> dict:
+    # Chroma 1.x keeps batch_size in the collection schema; collection.configuration
+    # omits it.  Any shape we cannot read counts as "differs", which only costs a write.
+    try:
+        schema = collection.schema.serialize_to_json()
+        return schema["keys"]["#embedding"]["float_list"]["vector_index"]["config"]["hnsw"] or {}
+    except (AttributeError, KeyError, TypeError):
+        return {}
+
+
 def open_collections(path: Path | None = None):
     client = chromadb.PersistentClient(path=str(path or chroma_path()))
     # Keep a catalogue-sized batch in SQLite before making an HNSW segment.  This
     # avoids a platform-specific compaction failure observed while the complete
     # 1,039-record catalogue is written, and is ample for metadata title search.
-    configuration = {"hnsw": {"space": "cosine", "batch_size": 100_000, "sync_threshold": 100_000}}
+    configuration = {"hnsw": {"space": "cosine", **HNSW_BATCHING}}
     metadata = client.get_or_create_collection("metadata", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
     documents = client.get_or_create_collection("documents", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
-    update_configuration = {"hnsw": {"batch_size": 100_000, "sync_threshold": 100_000}}
-    metadata.modify(configuration=update_configuration)
-    documents.modify(configuration=update_configuration)
+    for collection in (metadata, documents):
+        _ensure_hnsw_batching(collection)
     if metadata.metadata.get("embedding_version") != EMBEDDING_VERSION:
         raise ValueError("metadata collection uses another embedding version")
     return metadata, documents
