@@ -221,3 +221,19 @@ def test_citation_preview_opens_the_cited_pdf_page(monkeypatch):
     assert app.session_state["selected_pdf_page"] == 1
     app.button(key="preview_selected").click().run(timeout=20)
     assert app.number_input(key="selected_pdf_page").value == 1
+
+
+def test_withheld_answer_shows_plain_language_reason(monkeypatch):
+    import importlib
+
+    service = importlib.import_module("safeguide.service")
+    answer = importlib.import_module("safeguide.answer")
+    monkeypatch.setattr(service, "prepare_guide", lambda item, on_progress=None: (1, True))
+    monkeypatch.setattr(answer, "answer_question", lambda question, guide_no, top_k, retrieval_query: {
+        "answer": answer.INSUFFICIENT, "citations": [], "status": "insufficient_evidence", "withhold_reason": "number_not_in_quote",
+        "retrieved_count": 3, "usable_pdf_count": 1,
+    })
+    app = AppTest.from_file(str(APP)).run(timeout=20)
+    app.chat_input[0].set_value("구리 측정 유량은?").run(timeout=20)
+    assert len(app.exception) == 0
+    assert any("보류 사유: 인용 문구에 없는 숫자" in item.value for item in app.caption)

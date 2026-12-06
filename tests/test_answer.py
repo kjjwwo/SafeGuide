@@ -128,3 +128,121 @@ def test_unapproved_numeric_table_claim_cannot_use_general_answer_path():
     text = "보호장갑의 한도는 10 mg/m3이다 [1]."
     result = run(Model({"answer": text, "claims": [claim(text)]}, ["supported"]))
     assert (result["status"], result["answer"], result["citations"]) == ("insufficient_evidence", INSUFFICIENT, [])
+
+
+NUMERIC_QUOTE = "안전대는 높이 2 m 이상의 장소에서 사용한다."
+NUMERIC_SOURCE = {**SOURCE, "text": (NUMERIC_QUOTE + " 작업 전 상태를 확인한다. ") * 8}
+
+
+def run_numeric(text, quote=NUMERIC_QUOTE, verdicts=("supported",)):
+    model = Model({"answer": text, "claims": [claim(text, quote)]}, list(verdicts))
+    return build_answer_graph(model=model, retriever=retriever([NUMERIC_SOURCE])).invoke({"question": "안전대 사용 장소?", "top_k": 3})
+
+
+def test_number_copied_from_cited_quote_is_answered():
+    result = run_numeric("안전대는 높이 2 m 이상의 장소에서 사용한다 [1].")
+    assert result["status"] == "answered"
+
+
+def test_number_absent_from_cited_quote_is_withheld():
+    result = run_numeric("안전대는 높이 3 m 이상의 장소에서 사용한다 [1].")
+    assert (result["status"], result["citations"]) == ("insufficient_evidence", [])
+
+
+def test_converted_number_is_withheld_even_if_semantically_equivalent():
+    result = run_numeric("안전대는 높이 200 cm 이상의 장소에서 사용한다 [1].")
+    assert result["status"] == "insufficient_evidence"
+
+
+def test_numeric_checklist_item_from_quote_is_allowed():
+    text = "- [ ] 높이 2 m 이상의 장소에서 안전대를 사용한다 [1]."
+    model = Model({"answer": text, "claims": [claim(text, NUMERIC_QUOTE)]}, ["supported"])
+    result = build_answer_graph(model=model, retriever=retriever([NUMERIC_SOURCE])).invoke({"question": "점검 초안", "top_k": 3, "mode": "checklist"})
+    assert result["status"] == "answered"
+
+
+def test_words_containing_pyo_are_not_treated_as_table_requests():
+    text = "보호장갑을 착용한다 [1]."
+    for question in ("대표적인 보호구는?", "표시 사항과 표준 착용법은?"):
+        model = Model({"answer": text, "claims": [claim(text)]}, ["supported"])
+        result = build_answer_graph(model=model, retriever=retriever([SOURCE])).invoke({"question": question, "top_k": 3})
+        assert result["status"] == "answered", question
+
+
+def test_withhold_reason_names_the_failing_stage():
+    text = "보호장갑을 착용한다 [1]."
+    cases = [
+        (Model({"answer": text, "claims": [claim(text, "원문에 없는 다른 문장입니다")]}, []), "quote_not_in_source"),
+        (Model({"answer": text, "claims": [claim(text)]}, ["contradicted"]), "semantic_contradicted"),
+        (Model({"answer": text, "claims": [claim(text)]}, ["uncertain"]), "semantic_uncertain"),
+        (Model({"answer": text, "claims": [{"text": "보호장갑을 착용한다.", "evidence": [{"number": 1, "quote": QUOTE}]}]}, []), "no_cited_claim"),
+    ]
+    for model, reason in cases:
+        assert run(model)["withhold_reason"] == reason
+    assert run_numeric("안전대는 높이 3 m 이상의 장소에서 사용한다 [1].")["withhold_reason"] == "number_not_in_quote"
+
+
+def test_invalid_json_and_provider_errors_have_safe_codes():
+    class Broken:
+        def invoke(self, messages):
+            raise RuntimeError("secret-key-in-request")
+
+    class NotJson:
+        def invoke(self, messages):
+            return type("Response", (), {"content": "not json"})()
+
+    assert run(Broken())["withhold_reason"] == "model_error"
+    assert run(NotJson())["withhold_reason"] == "model_output_invalid"
+
+
+def test_semantic_checker_error_has_its_own_code():
+    class BrokenChecker(Model):
+        def invoke(self, messages):
+            if self.calls == 1:
+                raise RuntimeError("provider detail")
+            return super().invoke(messages)
+
+    text = "보호장갑을 착용한다 [1]."
+    assert run(BrokenChecker({"answer": text, "claims": [claim(text)]}, []))["withhold_reason"] == "semantic_check_error"
+
+
+def test_no_sources_and_exact_table_requests_have_codes():
+    metadata_only = {**SOURCE, "metadata": {**SOURCE["metadata"], "source_type": "metadata", "page": None}}
+    assert build_answer_graph(model=Model({}, []), retriever=retriever([metadata_only])).invoke({"question": "보호장갑?"})["withhold_reason"] == "no_usable_sources"
+    assert build_answer_graph(model=Model({}, []), retriever=retriever([SOURCE])).invoke({"question": "표 2의 정확한 값은?"})["withhold_reason"] == "exact_table_request"
+
+
+def test_answered_result_has_no_withhold_reason():
+    text = "보호장갑을 착용한다 [1]."
+    assert "withhold_reason" not in run(Model({"answer": text, "claims": [claim(text)]}, ["supported"]))
+
+
+def test_empty_claims_mean_the_model_found_no_support():
+    assert run(Model({"answer": "원문에 관련 내용이 없습니다.", "claims": []}, []))["withhold_reason"] == "model_found_no_support"
+
+
+def test_uncited_framing_sentence_is_dropped_not_fatal():
+    framing = {"text": "확인 사항은 다음과 같습니다.", "evidence": []}
+    text = "보호장갑을 착용한다 [1]."
+    result = run(Model({"answer": "x", "claims": [framing, claim(text)]}, ["supported"]))
+    assert result["status"] == "answered"
+    assert result["answer"] == text
+    assert result["dropped_uncited_claims"] == 1
+
+
+def test_cited_claim_with_bad_quote_still_withholds_everything():
+    good = "보호장갑을 착용한다 [1]."
+    bad = "작업장을 매일 청소한다 [1]."
+    result = run(Model({"answer": "x", "claims": [claim(good), claim(bad, "원문에 없는 다른 문장입니다")]}, ["supported", "supported"]))
+    assert (result["status"], result["withhold_reason"]) == ("insufficient_evidence", "quote_not_in_source")
+
+
+def test_answer_with_only_uncited_sentences_is_withheld():
+    result = run(Model({"answer": "x", "claims": [{"text": "일반적으로 주의합니다.", "evidence": []}]}, []))
+    assert (result["status"], result["withhold_reason"]) == ("insufficient_evidence", "no_cited_claim")
+
+
+def test_inline_citation_without_evidence_has_its_own_code():
+    text = "보호장갑을 착용한다 [1]."
+    result = run(Model({"answer": text, "claims": [{"text": text, "evidence": []}]}, []))
+    assert result["withhold_reason"] == "citation_without_evidence"

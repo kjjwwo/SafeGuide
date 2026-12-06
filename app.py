@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 from dotenv import load_dotenv
 
-from safeguide.answer import answer_all_guides, answer_question
+from safeguide.answer import answer_all_guides
 from safeguide.checklist import draft_checklist
 from safeguide.explore import explore_guides
 from safeguide.index import index_metadata, open_collections
@@ -13,9 +13,8 @@ from safeguide.llm import chat_key_name, has_chat_key
 from safeguide.metadata import collect
 from safeguide.pdf_preview import load_pdf_preview
 from safeguide.recommend import recommend_guides
-from safeguide.service import prepare_guide, switch_guide
+from safeguide.service import answer_for_guide, prepare_guide, switch_guide
 from safeguide.semantic_index import semantic_index_coverage
-from safeguide.table_qa import answer_formula_question, answer_table_question, is_formula_question, is_table_question
 
 
 @st.cache_data(show_spinner=False)
@@ -63,6 +62,37 @@ def show_search_summary(result: dict, *, top_k: int) -> None:
             f"실제 인용 {len(result['citations'])}건"
         )
         st.caption("답변은 PDF에서 추출한 텍스트와 원문 페이지를 대조해 인용합니다. 표·수식·스캔본·복잡한 다단 레이아웃은 추출 순서나 글자가 달라질 수 있어 정확한 값의 근거로 쓰지 않습니다.")
+
+
+WITHHOLD_REASONS = {
+    "no_usable_sources": "질문과 가까운 PDF 발췌를 찾지 못했습니다.",
+    "exact_table_request": "표·수식의 정확한 값 요청은 일반 답변 경로에서 다루지 않습니다.",
+    "model_error": "답변 모델 호출에 실패했습니다.",
+    "model_output_invalid": "모델 응답이 요구한 형식이 아니었습니다.",
+    "model_found_no_support": "제공된 PDF 발췌에서 질문에 답하는 내용을 찾지 못했습니다.",
+    "citation_without_evidence": "인용 번호는 있지만 근거 문구가 없는 주장이 있었습니다.",
+    "no_cited_claim": "인용이 달린 주장이 하나도 없었습니다.",
+    "citation_unknown_source": "제공되지 않은 출처를 인용한 주장이 있었습니다.",
+    "quote_length_invalid": "인용 문구가 너무 짧거나 길었습니다.",
+    "quote_not_in_source": "인용 문구가 해당 PDF 쪽에 없었습니다.",
+    "number_not_in_quote": "인용 문구에 없는 숫자가 답변에 있었습니다.",
+    "unverified_url": "검증되지 않은 URL이 답변에 있었습니다.",
+    "unverified_guide_number": "검증되지 않은 지침 번호가 답변에 있었습니다.",
+    "semantic_contradicted": "인용 문구가 주장과 반대되는 내용이었습니다.",
+    "semantic_uncertain": "인용 문구가 주장을 직접 뒷받침하는지 확인되지 않았습니다.",
+    "semantic_invalid": "근거 검증 응답을 해석하지 못했습니다.",
+    "semantic_check_error": "근거 검증 모델 호출에 실패했습니다.",
+    "semantic_index_unavailable": "의미 색인이 준비되지 않았습니다.",
+    "formula_card_unverified": "물질 정보 표의 값을 두 방식으로 읽은 결과가 일치하지 않았습니다.",
+}
+
+
+def show_withhold_reason(message: dict) -> None:
+    reason = WITHHOLD_REASONS.get(message.get("withhold_reason", ""))
+    if reason and message.get("status") != "answered":
+        st.caption(f"보류 사유: {reason}")
+    if message.get("status") == "answered" and message.get("dropped_uncited_claims"):
+        st.caption(f"인용이 없는 문장 {message['dropped_uncited_claims']}개는 검증할 수 없어 답변에서 제외했습니다.")
 
 
 def show_claim_evidence(claims: list[dict]) -> None:
@@ -117,14 +147,7 @@ def run_grounded_action(item: dict[str, str], *, question: str, top_k: int) -> d
                 progress.update(label="LLM 키 설정이 필요합니다.", state="error")
                 return {"answer": f"{chat_key_name()}가 설정되지 않아 답변을 생성할 수 없습니다.", "citations": [], "status": "error"}
             st.write("3/4 · 선택 지침의 PDF 발췌에서 질문과 가까운 근거를 검색합니다.")
-            if is_formula_question(question):
-                st.write("PDF 표의 해당 행을 페이지 이미지와 추출 텍스트로 대조합니다.")
-                result = answer_formula_question(question, item)
-            elif is_table_question(question):
-                st.write("표의 수치는 사람 검토로 승인된 현재 PDF 셀만 사용합니다.")
-                result = answer_table_question(question, item)
-            else:
-                result = answer_question(question, guide_no=item["techGdlnNo"], top_k=top_k, retrieval_query=f"{item['techGdlnNm']} {question}")
+            result = answer_for_guide(item, question, top_k=top_k, on_progress=st.write)
             st.write("4/4 · 모델의 인용 문구가 PDF 추출 발췌에 실제로 있는지 검사했습니다.")
             if result["status"] == "error":
                 progress.update(label="답변 생성 중 오류가 발생했습니다.", state="error")
@@ -190,6 +213,7 @@ def main() -> None:
                     st.markdown(message["content"])
                     if message["role"] == "assistant":
                         show_search_summary(message, top_k=message.get("top_k", top_k))
+                        show_withhold_reason(message)
                         if message.get("status") == "semantic_index_unavailable":
                             st.caption("의미 색인이 준비되지 않아 답변을 보류했습니다.")
                         elif message.get("status") == "insufficient_evidence":
@@ -209,7 +233,7 @@ def main() -> None:
                     except Exception:
                         result = {"answer": "전체 지침 검색 또는 근거 검증을 완료하지 못해 답변을 보류합니다.", "citations": [], "claims": [], "status": "error", "retrieved_count": 0, "usable_pdf_count": 0}
                         progress.update(label="전체 지침 처리 오류", state="error")
-            messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "claims": result.get("claims", []), "status": result["status"], "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": max(4, top_k)})
+            messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "claims": result.get("claims", []), "status": result["status"], "withhold_reason": result.get("withhold_reason"), "dropped_uncited_claims": result.get("dropped_uncited_claims"), "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": max(4, top_k)})
             st.rerun()
 
     elif section == "지침 질의응답":
@@ -236,6 +260,7 @@ def main() -> None:
                     st.markdown(message["content"])
                     if message["role"] == "assistant":
                         show_search_summary(message, top_k=message.get("top_k", top_k))
+                        show_withhold_reason(message)
                         if message.get("status") == "insufficient_evidence":
                             st.caption("선택한 지침의 주제와 원문 범위에 맞게 질문을 구체화해 보세요.")
                         show_citations(message.get("citations", []), key_prefix=f"chat_{index}")
@@ -283,7 +308,7 @@ def main() -> None:
         if question:
             st.session_state.messages.append({"role": "user", "content": question})
             result = run_grounded_action(item, question=question, top_k=top_k)
-            st.session_state.messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "status": result["status"], "claims": result.get("claims", []), "table_location": result.get("table_location"), "table_review_reason": result.get("table_review_reason"), "preview_page": result.get("preview_page"), "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": top_k})
+            st.session_state.messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "status": result["status"], "withhold_reason": result.get("withhold_reason"), "dropped_uncited_claims": result.get("dropped_uncited_claims"), "claims": result.get("claims", []), "table_location": result.get("table_location"), "table_review_reason": result.get("table_review_reason"), "preview_page": result.get("preview_page"), "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": top_k})
             st.rerun()
 
     else:
