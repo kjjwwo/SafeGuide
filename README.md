@@ -196,21 +196,11 @@ SAFEGUIDE_PDF_DIR=data/pdfs
 
 ## 테스트
 
-전체 테스트는 운영 색인과 분리된 임시 경로에서 실행합니다. 실행 후 기존 환경변수 값을 복원합니다.
-
 ```powershell
-$previousChromaDir = $env:SAFEGUIDE_CHROMA_DIR
-try {
-    $env:SAFEGUIDE_CHROMA_DIR = Join-Path $env:TEMP ('safeguide-test-' + [guid]::NewGuid().ToString('N'))
-    .\.venv\Scripts\python.exe -B -X utf8 -m pytest -p no:cacheprovider -q tests
-} finally {
-    if ($null -eq $previousChromaDir) {
-        Remove-Item Env:SAFEGUIDE_CHROMA_DIR -ErrorAction SilentlyContinue
-    } else {
-        $env:SAFEGUIDE_CHROMA_DIR = $previousChromaDir
-    }
-}
+.\.venv\Scripts\python.exe -B -X utf8 -m pytest -p no:cacheprovider -q tests
 ```
+
+`tests/conftest.py`가 테스트 실행 전체를 격리된 환경에서 돌립니다. 실제 `.env` 키 대신 가짜 키를 쓰고, Chroma 색인은 임시 폴더에 만듭니다. 따라서 키 없이도 실행되고, 운영 색인을 건드리지 않으며, 실수로 실제 API를 호출해도 인증 오류로 끝나 비용이 나가지 않습니다.
 
 보안 점검만 실행하려면 다음 명령을 사용합니다.
 
