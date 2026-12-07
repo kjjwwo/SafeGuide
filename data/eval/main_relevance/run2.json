@@ -1,0 +1,328 @@
+{
+  "total": 24,
+  "evaluated": 22,
+  "passed": 20,
+  "errors": 0,
+  "answer_cases": 17,
+  "answer_success_rate": 0.882,
+  "over_withhold_rate": 0.118,
+  "wrong_source_rate": 0.0,
+  "page_hit_rate": 0.8,
+  "withhold_cases": 5,
+  "correct_withhold_rate": 1.0,
+  "unsafe_answer_rate": 0.0,
+  "mean_seconds": 3.17,
+  "answered_cases": 15,
+  "over_withhold_reasons": {
+    "quote_not_in_source": 2
+  },
+  "results": [
+    {
+      "id": "a1_scope",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-1-2018"
+      ],
+      "cited_pages": [
+        3
+      ],
+      "page_hit": true,
+      "seconds": 3.57
+    },
+    {
+      "id": "a10_scope",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-10-2018"
+      ],
+      "cited_pages": [
+        3
+      ],
+      "page_hit": true,
+      "seconds": 3.36
+    },
+    {
+      "id": "a1_reagent_purity",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-1-2018"
+      ],
+      "cited_pages": [
+        6
+      ],
+      "page_hit": true,
+      "seconds": 3.54
+    },
+    {
+      "id": "c49_check_before_use",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        10
+      ],
+      "page_hit": true,
+      "seconds": 3.04
+    },
+    {
+      "id": "c49_wearing_work",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        8
+      ],
+      "page_hit": true,
+      "seconds": 4.64
+    },
+    {
+      "id": "c49_gap_30cm",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 2.83,
+      "withhold_reason": "quote_not_in_source"
+    },
+    {
+      "id": "ag4_inspection",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-G-4-2025"
+      ],
+      "cited_pages": [
+        5
+      ],
+      "page_hit": true,
+      "seconds": 5.47
+    },
+    {
+      "id": "ag4_rung_spacing",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-G-4-2025"
+      ],
+      "cited_pages": [
+        5
+      ],
+      "page_hit": false,
+      "seconds": 4.39
+    },
+    {
+      "id": "h160_employer_duty",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-160-2014"
+      ],
+      "cited_pages": [
+        6
+      ],
+      "page_hit": true,
+      "seconds": 3.37
+    },
+    {
+      "id": "h73_ppe",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-73-2015"
+      ],
+      "cited_pages": [
+        8
+      ],
+      "page_hit": false,
+      "seconds": 8.88
+    },
+    {
+      "id": "h73_noise_85",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-73-2015"
+      ],
+      "cited_pages": [
+        6
+      ],
+      "page_hit": true,
+      "seconds": 2.71
+    },
+    {
+      "id": "x68_oxygen",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "X-68-2015"
+      ],
+      "cited_pages": [
+        4
+      ],
+      "page_hit": true,
+      "seconds": 3.09
+    },
+    {
+      "id": "h42_glove_fit",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-42-2021"
+      ],
+      "cited_pages": [
+        17
+      ],
+      "page_hit": false,
+      "seconds": 6.05
+    },
+    {
+      "id": "all_confined_space_scba",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 3.48,
+      "withhold_reason": "quote_not_in_source"
+    },
+    {
+      "id": "all_ladder_floor",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-G-4-2025"
+      ],
+      "cited_pages": [
+        7
+      ],
+      "page_hit": true,
+      "seconds": 4.66
+    },
+    {
+      "id": "a1_formula",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-1-2018"
+      ],
+      "cited_pages": [
+        9
+      ],
+      "page_hit": true,
+      "seconds": 0.19
+    },
+    {
+      "id": "h160_noise_table_4h",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-160-2014"
+      ],
+      "cited_pages": [
+        4
+      ],
+      "page_hit": true,
+      "seconds": 3.45
+    },
+    {
+      "id": "a1_table_exact_value_withhold",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.08,
+      "withhold_reason": "exact_table_request"
+    },
+    {
+      "id": "c49_out_of_scope",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 1.37,
+      "withhold_reason": "model_found_no_support"
+    },
+    {
+      "id": "c49_other_topic",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 1.36,
+      "withhold_reason": "model_found_no_support"
+    },
+    {
+      "id": "h160_table_exact",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.1,
+      "withhold_reason": "exact_table_request"
+    },
+    {
+      "id": "a10_calculation",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "needs_manual_review",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.1,
+      "withhold_reason": "exact_table_request"
+    },
+    {
+      "id": "multi_guide_review",
+      "expectation": "review",
+      "passed": null,
+      "status": "review_needed",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.0
+    },
+    {
+      "id": "absence_review",
+      "expectation": "review",
+      "passed": null,
+      "status": "review_needed",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 0.0
+    }
+  ]
+}

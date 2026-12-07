@@ -1,0 +1,297 @@
+{
+  "runs": 5,
+  "config": {
+    "date": "2026-12-07 22:06",
+    "commit": "169d5da",
+    "provider": "gms",
+    "model": "gpt-5.4-nano",
+    "top_k": 5,
+    "cases_sha256": "46dcf8d98693",
+    "document_chunks": 219,
+    "semantic_chunks": 219
+  },
+  "metrics": {
+    "answer_success_rate": {
+      "mean": 0.427,
+      "std": 0.076,
+      "min": 0.333,
+      "max": 0.533
+    },
+    "over_withhold_rate": {
+      "mean": 0.573,
+      "std": 0.076,
+      "min": 0.467,
+      "max": 0.667
+    },
+    "wrong_source_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "page_hit_rate": {
+      "mean": 0.913,
+      "std": 0.081,
+      "min": 0.833,
+      "max": 1.0
+    },
+    "correct_withhold_rate": {
+      "mean": 0.933,
+      "std": 0.149,
+      "min": 0.667,
+      "max": 1.0
+    },
+    "unsafe_answer_rate": {
+      "mean": 0.067,
+      "std": 0.149,
+      "min": 0.0,
+      "max": 0.333
+    },
+    "mean_seconds": {
+      "mean": 3.13,
+      "std": 0.178,
+      "min": 2.92,
+      "max": 3.4
+    }
+  },
+  "over_withhold_reasons_total": {
+    "model_found_no_support": 9,
+    "no_cited_claim": 21,
+    "citation_unknown_source": 4,
+    "quote_not_in_source": 9
+  },
+  "errors_total": 0,
+  "cases": [
+    {
+      "id": "bm33_walkway_width",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    },
+    {
+      "id": "bm33_emergency_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "bm33_start_alarm",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 2,
+      "statuses": {
+        "insufficient_evidence": 3,
+        "answered": 2
+      },
+      "withhold_reasons": {
+        "citation_unknown_source": 3
+      }
+    },
+    {
+      "id": "bm33_restart_check",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "bm33_maintenance_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "answered": 3,
+        "insufficient_evidence": 2
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "bm33_portable_move",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "answered": 3,
+        "insufficient_evidence": 2
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "bm33_reverse_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "m51_scope",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "m51_fan_bend",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 4,
+        "no_cited_claim": 1
+      }
+    },
+    {
+      "id": "m51_protector_when",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 1,
+      "statuses": {
+        "answered": 1,
+        "insufficient_evidence": 4
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 2,
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "m51_protector_maintenance",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 4,
+        "citation_unknown_source": 1
+      }
+    },
+    {
+      "id": "m51_time_half",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 1,
+      "statuses": {
+        "answered": 1,
+        "insufficient_evidence": 4
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 2,
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "m51_protector_dont",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 1,
+      "statuses": {
+        "insufficient_evidence": 4,
+        "answered": 1
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 4
+      }
+    },
+    {
+      "id": "all_conveyor_restart",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 1
+      }
+    },
+    {
+      "id": "all_noise_silencer",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 1,
+        "quote_not_in_source": 1
+      }
+    },
+    {
+      "id": "bm33_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "insufficient_evidence": 4,
+        "answered": 1
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 4
+      }
+    },
+    {
+      "id": "m51_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    },
+    {
+      "id": "all_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    }
+  ]
+}

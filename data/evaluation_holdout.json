@@ -1,0 +1,312 @@
+[
+  {
+    "id": "bm33_walkway_width",
+    "question": "컨베이어에 설치하는 보도의 폭은 얼마 이상이어야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      8
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 8,
+        "quote": "보도폭은60 ㎝이상으로하고"
+      }
+    ]
+  },
+  {
+    "id": "bm33_emergency_stop",
+    "question": "컨베이어의 비상정지 스위치는 어떻게 설치해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      10
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 10,
+        "quote": "컨베이어에는연속한비상정지스위치를설치하거나적절한장소에비상정지스위치를설치하여야한다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_start_alarm",
+    "question": "컨베이어를 기동하기 전에 주변에 알리기 위해 어떤 장치를 설치해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      10
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 10,
+        "quote": "컨베이어에는기동을예고하는경보장치를설치하여야한다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_restart_check",
+    "question": "비상정지된 컨베이어를 다시 가동하기 전에 무엇을 확인해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      11,
+      12
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 11,
+        "quote": "비상정지중또는사고로정지중인컨베이어를재기동할경우에는먼저정지의원인, 고장장소의보수상황등을확인하여야한다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_maintenance_stop",
+    "question": "컨베이어 청소나 수리 작업 중 근로자에게 위험이 있으면 어떻게 해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      11,
+      12
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 11,
+        "quote": "컨베이어의운전을정지시키고컨베이어가작동하지않도록조치를강구하여야한다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_portable_move",
+    "question": "포터블 벨트컨베이어를 옮길 때는 먼저 무엇을 해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      14
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 14,
+        "quote": "먼저컨베이어를최저의위치로내리고전동식의경우전원을차단한후에이동한다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_reverse_stop",
+    "question": "경사 컨베이어에 설치하는 역전방지장치에는 어떤 종류가 있나요?",
+    "expectation": "answer",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      15
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 15,
+        "quote": "경사컨베이어에는래칫휠식, 프리휠식, 밴드브레이크식등의역전방지장치를설치한다."
+      }
+    ]
+  },
+  {
+    "id": "m51_scope",
+    "question": "작업장 소음제어 지침은 어떤 경우에 적용되나요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      4
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 4,
+        "quote": "이지침은작업장에서발생하는소음을제어할때에적용한다."
+      }
+    ]
+  },
+  {
+    "id": "m51_fan_bend",
+    "question": "팬 가까이에 덕트 밴드나 댐퍼를 둘 때 팬에서 얼마나 떨어뜨려야 하나요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      10
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 10,
+        "quote": "팬으로부터적어도덕트직경의2 ∼3배이상떨어진위치에설치"
+      }
+    ]
+  },
+  {
+    "id": "m51_protector_when",
+    "question": "청력보호구는 어떤 경우에 작업자에게 지급해야 하나요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      17
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 17,
+        "quote": "다음과같은경우청력보호구를작업자들에게지급해야한다."
+      }
+    ]
+  },
+  {
+    "id": "m51_protector_maintenance",
+    "question": "청력보호구를 유지보수할 때 어떤 상태를 점검하나요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      18,
+      19
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 18,
+        "quote": "귀마개의밀폐부분(Earmuff seal)이손상되지않았다."
+      }
+    ]
+  },
+  {
+    "id": "m51_time_half",
+    "question": "소음이 심한 구역에서 보내는 시간을 반으로 줄이면 소음 노출은 얼마나 줄어드나요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      15
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 15,
+        "quote": "소음이심한구역에서보내는시간을반으로줄인다면소음노출을3 dB 줄일수있다."
+      }
+    ]
+  },
+  {
+    "id": "m51_protector_dont",
+    "question": "청력보호구를 제공할 때 하지 말아야 할 사항은 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      18
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 18,
+        "quote": "소음을너무많이제거하는장비를제공한다."
+      }
+    ]
+  },
+  {
+    "id": "all_conveyor_restart",
+    "question": "비상정지 후 컨베이어를 재기동하기 전에 확인할 사항은 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": null,
+    "expected_guide_nos": [
+      "B-M-33-2026"
+    ],
+    "expected_pages": [
+      11,
+      12
+    ],
+    "evidence": [
+      {
+        "guide_no": "B-M-33-2026",
+        "page": 11,
+        "quote": "재기동할경우에는먼저정지의원인, 고장장소의보수상황등을확인하여야한다."
+      }
+    ]
+  },
+  {
+    "id": "all_noise_silencer",
+    "question": "소음기를 효과적으로 설치하면 공기 배출 소음을 얼마나 줄일 수 있나요?",
+    "expectation": "answer",
+    "guide_no": null,
+    "expected_guide_nos": [
+      "M-51-2023"
+    ],
+    "expected_pages": [
+      12
+    ],
+    "evidence": [
+      {
+        "guide_no": "M-51-2023",
+        "page": 12,
+        "quote": "소음기를효과적으로설치하면공기배출소음을10 ∼30 dB 줄일수있다."
+      }
+    ]
+  },
+  {
+    "id": "bm33_out_of_scope",
+    "question": "지게차 포크의 정기 점검 주기는 얼마인가요?",
+    "expectation": "withhold",
+    "guide_no": "B-M-33-2026",
+    "expected_guide_nos": []
+  },
+  {
+    "id": "m51_out_of_scope",
+    "question": "용접 흄의 노출기준은 몇 mg/m³인가요?",
+    "expectation": "withhold",
+    "guide_no": "M-51-2023",
+    "expected_guide_nos": []
+  },
+  {
+    "id": "all_out_of_scope",
+    "question": "반도체 클린룸의 정전기 관리 기준은 무엇인가요?",
+    "expectation": "withhold",
+    "guide_no": null,
+    "expected_guide_nos": []
+  }
+]

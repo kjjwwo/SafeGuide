@@ -13,7 +13,7 @@
 - **답변은 원문이 뒷받침하는 주장만으로 구성합니다.** 모델이 낸 주장마다 인용 문구가 해당 PDF 쪽에 실제로 있는지 문자 단위로 확인하고, 다시 LLM으로 의미상 뒷받침 여부를 검사합니다.
 - **확인할 수 없으면 답하지 않습니다.** 보류할 때는 어느 단계에서 막혔는지 사유 코드를 남깁니다.
 - **표와 화학식은 LLM 없이 처리합니다.** PDF 텍스트 레이어의 글자 크기·기준선으로 `Cu₂O`, `mg/m³` 같은 첨자를 복원하고, 검증된 표만 행 단위로 색인합니다.
-- **개선은 평가로 확인합니다.** 정답 지침·쪽이 확인된 평가 세트로 답변 성공률과 위험 답변률을 함께 측정합니다.
+- **개선은 반복 평가로 확인합니다.** 정답 지침·쪽이 확인된 평가 세트를 여러 번 실행해 답변 성공률과 위험 답변률의 평균과 편차를 함께 봅니다.
 
 ## 주요 기능
 
@@ -27,7 +27,7 @@
 | 점검 초안 | 선택 지침에서 인용 검증을 통과한 행동만 체크리스트로 작성 |
 | 보류 사유 표시 | 답변을 보류하면 원인을 한국어로 표시 (예: "인용 문구에 없는 숫자가 답변에 있었습니다") |
 | 대화 관리 | 세션 내 지침별 대화를 분리하고 지침을 다시 선택하면 복원 |
-| 평가 명령 | `python -m safeguide evaluate`로 답변 성공률·과잉 보류율·위험 답변률 측정 |
+| 평가 명령 | `python -m safeguide evaluate --repeat N`으로 답변 성공률·과잉 보류율·위험 답변률의 평균·편차와 케이스별 안정성 측정 |
 
 ## 기술 스택
 
@@ -36,7 +36,7 @@
 | 언어 | Python 3.11 이상 (CI: Ubuntu 3.11·3.13, Windows 3.13) |
 | 화면 | Streamlit |
 | 검색·생성 흐름 | LangGraph (retrieve → generate), langchain-openai |
-| 모델 연동 | OpenAI(ChatGPT) · Anthropic(Claude) · SSAFY GMS 중 선택 (`safeguide/llm.py`) |
+| 모델 연동 | OpenAI(ChatGPT) · Anthropic(Claude) · OpenAI 호환 게이트웨이(GMS) 중 선택 (`safeguide/llm.py`) |
 | 임베딩 | 자체 384차원 문자 n-gram 해시 + `text-embedding-3-small` (OpenAI 또는 GMS) |
 | 벡터 저장소 | ChromaDB (로컬 PersistentClient) |
 | PDF 처리 | PyMuPDF 1.x (텍스트·표 추출, 첨자 복원, 페이지 렌더링) |
@@ -71,11 +71,12 @@ flowchart TD
 ## 주요 구현 내용
 
 ### 1. 주장 단위 검증 (`safeguide/answer.py`)
-- 모델은 `{"claims":[{"text":"...[1]","evidence":[{"number":1,"quote":"..."}]}]}` 형태로 답합니다.
-- `_parse_answer`: 인용 문구가 해당 PDF 발췌에 공백을 무시하고 그대로 있는지, 인용 번호가 실제 제공된 출처인지 확인합니다. 모델의 자유 서술(`answer` 필드)은 화면에 내보내지 않고, 검증된 주장만 이어 붙입니다.
+- 모델은 `{"claims":[{"text":"...[1]","evidence":[{"number":1,"quote":"..."}]}]}` 형태로 답합니다. 화면에는 검증을 통과한 주장만 이어 붙여 보여 주고, 모델의 자유 서술(`answer` 필드)은 내보내지 않습니다.
+- `_parse_answer`: 인용 문구가 해당 PDF 쪽 발췌에 공백을 무시하고 그대로 있는지, 인용 번호가 실제 제공된 출처인지 확인합니다. 원문 순서대로 이어지는 조각 1~3개(각 8자 이상)는 허용하고 "…"로 이어 표시합니다(`_quote_fragments`).
+- 문장에 `[n]` 표시가 빠져도 evidence 번호가 있으면 그 출처의 인용으로 처리합니다. 인용 문구 대조는 똑같이 적용합니다. 질문 형태이거나 사용자 질문을 반복한 문장은 주장으로 인정하지 않습니다.
 - `_check_claim_numbers`: 답변의 숫자는 **인용 문구에 같은 숫자가 있을 때만** 허용합니다. 계산·환산(예: 2 m → 200 cm)은 거부합니다.
-- `_verify_claims_semantically`: 인용이 있어도 반대 의미일 수 있으므로 LLM에 `supported`/`contradicted`/`uncertain` 판정을 받습니다.
-- 인용이 전혀 없는 도입 문장은 제외하고, 인용이 달렸는데 검증에 실패한 주장이 하나라도 있으면 답변 전체를 보류합니다.
+- `_verify_claims_semantically`: 인용이 있어도 반대 의미일 수 있으므로 LLM에 `supported`/`contradicted`/`uncertain` 판정을 받습니다. 같은 호출에서 주장이 질문에 답하는지도 판정해, 사실이지만 질문과 관계없는 문장은 제외합니다(`claim_off_topic`).
+- 인용이 달린 주장 하나라도 검증에 실패하면 답변 전체를 보류하고 사유 코드를 남깁니다.
 
 ### 2. 결정적 PDF 표·화학식 처리 (`safeguide/pdf_text.py`)
 - `_line_text`: 줄의 본문 글자 크기 대비 80% 미만이고 기준선이 아래면 아래첨자, 위면(또는 위첨자 플래그) 위첨자로 복원합니다.
@@ -83,7 +84,7 @@ flowchart TD
 - `read_substance_card`: 물질 정보 카드를 위치(라벨 오른쪽 같은 행)와 읽기 순서(`라벨: 값`) 두 방식으로 읽어 **일치한 값만 verified**로 표시합니다.
 
 ### 3. 하이브리드 검색 (`safeguide/retrieval.py`)
-- 선택 지침: 문자 bi/tri-gram 384차원 signed feature hashing 벡터 검색 (`index.embedding`)
+- 선택 지침: 문자 bi/tri-gram 384차원 signed feature hashing 벡터 검색(`index.embedding`)과 의미 검색을 지침 범위 안에서 RRF로 결합합니다. held-out 세트에서 정답 쪽 검색 적중이 9/13 → 13/13으로 늘었고, 응답은 평균 약 1.5초 느려집니다. 임베딩 키나 해당 지침의 의미 벡터가 없으면 문자 해시 검색만 씁니다.
 - 전체 지침: 문자 해시 검색과 의미 검색을 **거리 대신 순위로 결합(RRF)** 하고, 한 지침이 문맥을 독점하지 않도록 지침당 최대 2청크로 제한합니다 (`retrieve_all_guides_evidence`).
 - `_current_semantic_hits`: 원본 청크 텍스트·출처가 바뀐 의미 벡터는 결과에서 제외합니다.
 
@@ -96,24 +97,31 @@ flowchart TD
 
 ## 정량적 성과
 
-평가일 2026-12-06 · 지침 10개 · 채점 22건 (답변 17 · 보류 5) · 모델 GMS `gpt-5.4-nano` · 결과 파일 `data/eval_report_*.md`
+평가일 2026-12-07 · 지침 10개(219청크) · 모델 GMS 경유 `gpt-5.4-nano` · 각 5회 반복 · 결과 `data/eval/*/summary.md`
 
-| 실행 | 상태 | 답변 성공률 | 과잉 보류율 | 위험 답변률 | 잘못된 출처 |
-|---|---|---|---|---|---|
-| 기준 | 숫자 정책 완화 후, 의미 색인 없음 (채점 20건) | 53.3% (8/15) | 33.3% | 0% | 0% |
-| 최종 | 표·화학식 파서 + 인용 없는 문장 제외 + 의미 색인 219청크 | **70.6% (12/17)** | 29.4% | **0%** | **0%** |
+**기존 평가 세트** (채점 22건: 답변 17 · 보류 5)
+
+| 실행 | 답변 성공률 (평균 ± 표준편차, 범위) | 과잉 보류율 | 위험 답변률 | 잘못된 출처 |
+|---|---|---|---|---|
+| 기준선 | 61.2% ± 10.7%p (47.1~70.6%) | 38.8% | 0% | 0% |
+| 최종 | **88.2% ± 5.9%p (82.4~94.1%)** | 11.8% | **0%** | **0%** |
+
+**held-out 세트** (개선 규칙 설계에 쓰지 않은 18건: 답변 15 · 보류 3)
+
+| 실행 | 답변 성공률 (평균 ± 표준편차, 범위) | 과잉 보류율 | 위험 답변률 | 잘못된 출처 |
+|---|---|---|---|---|
+| 기준선 | 42.7% ± 7.6%p (33.3~53.3%) | 57.3% | 6.7% | 0% |
+| 최종 | **78.7% ± 7.3%p (66.7~86.7%)** | 21.3% | **0%** | **0%** |
 
 | 항목 | 결과 |
 |---|---|
-| 검색 단계 정답 쪽 포함률 (top-5, LLM 미사용) | 13건 중 12건 |
-| 분자식·화학식 질문 | LLM 호출 없이 0.16초, `Cu₂O`까지 정확 |
+| 개선 내용 | 보류 원인의 대부분이 인용 표시 형식 문제였음 (기준선 보류 33건 중 22건이 `[n]` 표시 누락). 형식은 복구하고 근거 검증은 유지 |
+| 분자식·화학식 질문 | LLM 호출 없이 약 0.15초, `Cu₂O`까지 정확 |
 | 표 검증 | 10개 지침에서 검출된 표 39개 중 19개 통과 (불일치 표는 색인 제외) |
-| 의미 색인 | 219/219 청크 임베딩, 실패 0 |
-| 자동 테스트 | 146 passed, 1 skipped (로컬) · CI 3개 환경 통과 |
+| 자동 테스트 | 163 통과 · 2 건너뜀 · CI 3개 환경 |
 
-- 같은 코드도 실행마다 1~3건 결과가 달라집니다(LLM 비결정성). 단일 실행의 작은 차이는 개선으로 해석하지 않습니다.
-- 평가 세트가 22건으로 작아 일반적인 정확도로 해석할 수 없습니다.
-- 기준 실행은 PyMuPDF 2.2가 설치된 상태에서 실행되어 최종 실행과 환경이 완전히 같지 않습니다.
+- 같은 코드도 실행마다 1~3건 결과가 달라집니다. 이전에 단일 실행으로 보고한 53.3%와 70.6%는 모두 기준선의 반복 측정 범위 안에 있었습니다.
+- 평가 세트가 작아 일반적인 정확도로 해석할 수 없습니다.
 
 ## 디렉터리 구조
 
@@ -129,28 +137,29 @@ SafeGuide/
 │  ├─ pdf_index.py            # 본문·표·카드 청크 색인
 │  ├─ index.py                # 문자 n-gram 해시 임베딩, Chroma 컬렉션
 │  ├─ semantic_index.py       # 의미 임베딩 색인 (재개·재시도)
-│  ├─ retrieval.py            # 선택 지침 검색, 전체 지침 RRF
+│  ├─ retrieval.py            # 선택·전체 지침 검색 (문자 해시 + 의미 검색 RRF)
 │  ├─ answer.py               # LangGraph 생성·주장 검증·보류 사유
 │  ├─ service.py              # 원문 준비, 질문 라우팅, 지침별 대화
 │  ├─ table_pipeline.py       # 표 후보·사람 승인(PDF 해시 결합)
 │  ├─ table_qa.py             # 승인 셀·분자식 답변
 │  ├─ checklist.py            # 점검 초안
-│  ├─ evaluation.py           # 평가 채점·리포트
+│  ├─ evaluation.py           # 평가 채점·반복 실행 집계·리포트
 │  └─ llm.py                  # OpenAI·Claude·GMS 선택
 ├─ data/
 │  ├─ metadata.json           # 지침 메타데이터 1,039건 (저장소 포함)
 │  ├─ evaluation_cases.json   # 평가 세트
-│  └─ eval_report_*.md/json   # 평가 결과
+│  ├─ evaluation_holdout.json # held-out 평가 세트
+│  └─ eval/<이름>/            # 반복 평가 결과 (summary.md, run*.json)
 ├─ tests/                     # 단위·통합·화면·보안 테스트, conftest.py(격리 환경)
 ├─ scripts/                   # 키 문자열 점검, 프롬프트 후보 선택 점검
-├─ docs/                      # 보안 점검 기록, 2026-10 실행 기록과 화면 증거
+├─ docs/                      # 설계서, 요구사항, 검증 결과, 테스트 지침, 보안 점검, 포트폴리오
 ├─ .github/workflows/tests.yml# CI
 ├─ .streamlit/config.toml     # 오류 상세정보 숨김
 ├─ requirements.txt
 └─ .env.example
 ```
 
-`data/pdfs/`, `data/chroma*/`, 진행 기록 파일은 실행 중 생성되며 Git에서 제외됩니다.
+`data/pdfs/`, `data/chroma*/`, 진행 기록 파일, 평가 진단 기록(`data/eval/*/diagnostics/`)은 실행 중 생성되며 Git에서 제외됩니다.
 
 ## 설치 및 실행
 
@@ -213,7 +222,8 @@ Copy-Item .env.example .env   # 필요한 키 입력
 | `LLM_MODEL` | 모델 이름 변경(선택). 기본값: OpenAI·GMS `gpt-5.4-nano`, Claude `claude-opus-5-5` |
 | `OPENAI_API_KEY` | 답변 생성과 의미 임베딩 |
 | `ANTHROPIC_API_KEY` | 답변 생성. Claude는 임베딩 API가 없어 전체 지침 검색에는 OpenAI 또는 GMS 키가 추가로 필요 |
-| `GMS_KEY` | SSAFY GMS 키. 답변 생성과 의미 임베딩 |
+| `GMS_KEY` | OpenAI 호환 게이트웨이(GMS) 키. 답변 생성과 의미 임베딩 |
+| `GMS_BASE_URL` | GMS 게이트웨이 주소 (`https://…/v1/`). `GMS_KEY`와 함께 필요 |
 | `EMBEDDING_PROVIDER` | `openai` 또는 `gms`(선택). 비우면 `OPENAI_API_KEY`가 있으면 OpenAI, 없으면 GMS |
 | `KOSHA_SERVICE_KEY` | KOSHA API 메타데이터 재수집 |
 | `SAFEGUIDE_METADATA_JSON` | 메타데이터 경로 (기본 `data/metadata.json`) |
@@ -234,12 +244,16 @@ Copy-Item .env.example .env   # 필요한 키 입력
 | `table-review --guide-no` | 표 후보와 검토용 이미지 생성 | KOSHA PDF |
 | `index-catalogue --all\|--limit N` | 여러 지침 PDF 일괄 처리 | KOSHA PDF |
 | `index-semantic` | 의미 임베딩 색인 | 임베딩 API |
-| `evaluate [--only id ...] [--output path]` | 평가 실행·리포트 저장 | LLM, KOSHA PDF |
+| `evaluate [--cases path] [--only id ...] [--repeat N --label 이름]` | 평가 실행. 반복 시 `data/eval/<이름>/`에 요약 저장 | LLM, KOSHA PDF |
 
 ## 평가
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate
+# 같은 케이스를 5회 실행해 평균·편차·케이스별 통과 횟수 기록
+.\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate --repeat 5 --label 이름
+# held-out 세트
+.\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate --cases data/evaluation_holdout.json --repeat 5 --label 이름
+# 일부 케이스만 1회
 .\.venv\Scripts\python.exe -X utf8 -m safeguide evaluate --only a1_scope c49_check_before_use
 ```
 
@@ -253,7 +267,9 @@ Copy-Item .env.example .env   # 필요한 키 입력
 | 근거 페이지 적중률 | 인용 쪽이 정답 쪽과 일치한 비율 |
 | 올바른 보류율 / 위험 답변률 | 보류해야 하는 질문(범위 밖·정확 수치)을 보류한 비율 / 답해 버린 비율 |
 
-보류된 답변에는 `withhold_reason`(예: `quote_not_in_source`, `number_not_in_quote`, `semantic_uncertain`, `no_cited_claim`)이 기록되고, 리포트에 사유별 건수가 집계됩니다.
+- 반복 실행 요약(`summary.md`)에는 비교 조건(커밋, 모델, 케이스 파일 해시, 색인 크기)이 함께 기록됩니다. 조건이 다른 요약끼리는 비교하지 않습니다.
+- 보류된 답변에는 `withhold_reason`(예: `quote_not_in_source`, `number_not_in_quote`, `semantic_uncertain`, `no_cited_claim`)이 기록되고 사유별 건수가 집계됩니다.
+- 반복 실행의 진단 기록(검색된 출처, 모델 원문 응답, 의미 판정)은 `data/eval/<이름>/diagnostics/`에 저장되며 Git에서 제외됩니다.
 
 ## 테스트
 
@@ -262,7 +278,7 @@ Copy-Item .env.example .env   # 필요한 키 입력
 .\.venv\Scripts\python.exe scripts/audit_secrets.py   # 키 문자열 점검
 ```
 
-- `tests/conftest.py`가 가짜 키와 임시 Chroma 색인을 사용합니다. 키 없이 실행되고, 운영 색인을 건드리지 않으며, 실수로 실제 API를 호출해도 인증 오류로 끝납니다.
+- `tests/conftest.py`가 가짜 키, 예약 도메인(`.invalid`) 게이트웨이 주소, 임시 Chroma 색인을 사용합니다. 키 없이 실행되고, 운영 색인을 건드리지 않으며, 실수로 실제 API를 호출해도 인증 오류로 끝납니다.
 - 모델은 테스트 대역으로 대체하며, 반대 주장·무관한 인용·검증 오류·숫자 불일치를 주입해 보류 동작을 확인합니다.
 - `tests/test_security_ui.py`는 8개 화면 경로에 오류를 주입해 키·프롬프트·traceback이 화면에 노출되지 않는지 확인합니다.
 - 실제 KOSHA PDF가 필요한 테스트는 `data/pdfs/`에 캐시가 없으면 건너뜁니다.
@@ -271,12 +287,11 @@ Copy-Item .env.example .env   # 필요한 키 입력
 
 | 한계 | 개선 방향 |
 |---|---|
-| 평가 세트가 22건이고 실행마다 결과가 1~3건 달라짐 | 케이스 확대, 반복 실행 평균과 분산 보고 |
-| 선택 지침 검색은 문자 해시만 사용 (`ag4_rung_spacing` 검색 실패) | 선택 지침에도 의미 검색 RRF 적용 |
-| 의미 검증이 일부 질문에서 반복적으로 `uncertain` (`c49_gap_30cm`) | 검증 단계에 인용 문구 주변 문맥 제공 |
-| 원문을 준비한 지침(현재 10개)만 본문 질의 가능 | 전체 1,039건 일괄 색인 (PDF 재배포 조건 확인 필요) |
-| 이미지 수식·스캔본은 텍스트 레이어가 없어 처리 불가 | 필요한 페이지에만 로컬 OCR(예: pix2tex) 적용 검토 |
-| 점검 초안 검색어가 작업환경측정(A계열)에 맞춰져 있음 (`checklist.py`) | 지침 제목 기반 검색어 생성 |
+| 평가 세트가 작음 (지침 10개, 답변 케이스 32건) | 케이스와 지침 범위 확대 |
+| 의미 검증이 일부 질문에서 반복적으로 `uncertain` (`c49_wearing_work`) | 검증 단계에 인용 주변 문맥 제공 검토 |
+| 원문을 준비한 지침만 본문 질의 가능 | 전체 1,039건 일괄 색인 (`index-catalogue --all`, PDF 재배포 조건 확인 필요) |
+| 이미지 수식·스캔본은 텍스트 레이어가 없어 처리 불가 | 필요한 페이지에만 로컬 OCR 적용 검토 |
+| 전체 지침 검색은 임베딩 API 키가 필요 | 로컬 임베딩 모델 검토 |
 | 정확한 표 값 요청은 일반 경로에서 보류 | 검증된 표 청크의 정확도를 평가한 뒤 정책 조정 |
 | 대화 기록은 세션 안에서만 유지, 단일 사용자 로컬 실행 | 영속 저장·배포 구성 |
 
@@ -284,11 +299,12 @@ Copy-Item .env.example .env   # 필요한 키 입력
 
 | 문서 | 내용 |
 |---|---|
-| [RAG 파이프라인 설계서](./RAG_파이프라인_설계서.md) | 수집·청킹·검색·인용 검증·색인 복구 |
-| [요구사항 정의서](./요구사항_정의서.md) | 기능별 요구사항 대응 (교육 과정 과제 기준) |
-| [테스트 지침](./테스트_지침.md) | 화면별 수동 확인 절차 |
-| [검증 결과](./검증_결과.md) | 환경·기능 검증 결과와 화면 증거 |
-| [보안 점검 기록](./docs/security_audit.md) | 키 검색 범위와 오류 주입 테스트 결과 |
+| [RAG 파이프라인 설계서](./docs/RAG_파이프라인_설계서.md) | 수집·청킹·검색·인용 검증·평가 설계와 근거 |
+| [요구사항 정의서](./docs/요구사항_정의서.md) | 과제 요구사항 번호별 구현 위치와 판정 |
+| [검증 결과](./docs/검증_결과.md) | 환경 확인, 반복 평가 결과, 개선 전후 비교 |
+| [테스트 지침](./docs/테스트_지침.md) | 자동 테스트·평가·화면 수동 확인 절차 |
+| [보안 점검 기록](./docs/security_audit.md) | 키 검사, 오류 화면 비노출, 데이터 이용 조건 |
+| [포트폴리오](./docs/PORTFOLIO.md) | 프로젝트 요약, 의사결정, 문제 해결, 성과 |
 
 ## 데이터 출처
 
