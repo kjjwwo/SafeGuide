@@ -1,4 +1,4 @@
-"""F2006: search both collections and remove duplicate evidence."""
+"""Evidence retrieval: character-hash search, semantic search and their rank fusion."""
 
 from __future__ import annotations
 
@@ -41,7 +41,21 @@ def _unique(hits: list[dict]) -> list[dict]:
     return unique
 
 
-def retrieve_evidence(query: str, *, top_k: int = 5, guide_no: str | None = None, chroma_dir: Path | None = None) -> list[dict]:
+def retrieve_evidence(
+    query: str,
+    *,
+    top_k: int = 5,
+    guide_no: str | None = None,
+    chroma_dir: Path | None = None,
+    semantic_embedder=None,
+) -> list[dict]:
+    """Search one guide (or all metadata) with the character-hash index.
+
+    For a selected guide whose chunks are also in the semantic index, the two
+    rank lists are fused (RRF) as in the all-guide path.  Without an embedding
+    key, or when the embedding call fails, the character search is used alone,
+    so the selected-guide flow never depends on an external embedding API.
+    """
     if not query.strip():
         raise ValueError("A nonempty question is required")
     if not 1 <= top_k <= 20:
@@ -51,6 +65,15 @@ def retrieve_evidence(query: str, *, top_k: int = 5, guide_no: str | None = None
     fetch_size = top_k * 3
     document_hits = _unique(_query_collection(document_collection, vector, limit=fetch_size, guide_no=guide_no))
     metadata_hits = _unique(_query_collection(metadata_collection, vector, limit=fetch_size, guide_no=guide_no))
+    if guide_no and document_hits:
+        try:
+            semantic_hits = _semantic_hits(query, documents=document_collection, limit=fetch_size, guide_no=guide_no, chroma_dir=chroma_dir, embedder=semantic_embedder)
+        except Exception:
+            semantic_hits = []  # missing key or provider error: character search alone
+        if semantic_hits:
+            for hit in document_hits:
+                hit["search_source"] = "character"
+            document_hits = _fuse([(document_hits, 1.0), (semantic_hits, 1.5)])
 
     # ``top_k`` is the PDF-evidence budget.  Preserve one independently
     # retrieved metadata record as discovery provenance even when top_k=1;
@@ -58,16 +81,18 @@ def retrieve_evidence(query: str, *, top_k: int = 5, guide_no: str | None = None
     chosen = document_hits[:top_k]
     if metadata_hits:
         chosen.append(metadata_hits[0])
-    return _unique(chosen)
+    return chosen if document_hits and document_hits[0].get("retrieval_mode") == "rank_fusion" else _unique(chosen)
 
 
-def _ranked_semantic(collection, vector: list[float], *, limit: int) -> list[dict]:
+def _ranked_semantic(collection, vector: list[float], *, limit: int, guide_no: str | None = None) -> list[dict]:
     if collection.count() == 0:
         return []
+    options = {"where": {"guide_no": guide_no}} if guide_no else {}
     result = collection.query(
         query_embeddings=[vector],
         n_results=min(limit, collection.count()),
         include=["documents", "metadatas", "distances"],
+        **options,
     )
     return [{
         "id": identifier,
@@ -103,6 +128,40 @@ def _current_semantic_hits(hits: list[dict], documents) -> list[dict]:
     return current
 
 
+def _semantic_hits(query: str, *, documents, limit: int, guide_no: str | None, chroma_dir: Path | None, embedder=None, require_index: bool = False) -> list[dict]:
+    """Semantic hits that still match their source chunk; [] if none are indexed."""
+    semantic = open_semantic_collection(chroma_dir)
+    if semantic.count() == 0:
+        if require_index:
+            raise RuntimeError("semantic index is not ready")
+        return []
+    if guide_no and not semantic.get(where={"guide_no": guide_no}, limit=1)["ids"]:
+        return []  # this guide was never embedded: no API call
+    vectors = (embedder or embed_texts)([query])
+    if len(vectors) != 1:
+        raise ValueError("query embedding response is invalid")
+    expected_dimension = (semantic.metadata or {}).get("dimension")
+    if expected_dimension is not None and len(vectors[0]) != expected_dimension:
+        raise ValueError("query embedding dimension does not match semantic index")
+    return _current_semantic_hits(_ranked_semantic(semantic, vectors[0], limit=limit, guide_no=guide_no), documents)
+
+
+def _fuse(ranked_lists: list[tuple[list[dict], float]]) -> list[dict]:
+    """Reciprocal-rank fusion: uses rank only, never the incompatible distances.
+
+    The character hash is kept as recall support, while trained semantic
+    retrieval gets a modest rank-only priority through its weight.
+    """
+    fused: dict[str, dict] = {}
+    for hits, weight in ranked_lists:
+        for rank, hit in enumerate(hits, start=1):
+            source_id = hit["metadata"].get("source_chunk_id", hit["id"])
+            candidate = fused.setdefault(source_id, {**hit, "id": source_id, "rrf_score": 0.0, "retrieval_mode": "rank_fusion", "search_sources": []})
+            candidate["rrf_score"] += weight / (60 + rank)
+            candidate["search_sources"].append(hit["search_source"])
+    return sorted(fused.values(), key=lambda value: value["rrf_score"], reverse=True)
+
+
 def retrieve_all_guides_evidence(
     query: str,
     *,
@@ -123,32 +182,10 @@ def retrieve_all_guides_evidence(
     character = _query_collection(documents, embedding(query), limit=top_k * 5, guide_no=None)
     for hit in character:
         hit["search_source"] = "character"
-    semantic = open_semantic_collection(chroma_dir)
-    if semantic.count() == 0:
-        raise RuntimeError("semantic index is not ready")
-    vectors = (semantic_embedder or embed_texts)([query])
-    if len(vectors) != 1:
-        raise ValueError("query embedding response is invalid")
-    expected_dimension = (semantic.metadata or {}).get("dimension")
-    if expected_dimension is not None and len(vectors[0]) != expected_dimension:
-        raise ValueError("query embedding dimension does not match semantic index")
-    semantic_hits = _current_semantic_hits(_ranked_semantic(semantic, vectors[0], limit=top_k * 5), documents)
-
-    # Reciprocal-rank fusion uses rank only, intentionally avoiding incompatible
-    # absolute distance thresholds across two vector spaces.
-    fused: dict[str, dict] = {}
-    for hits, weight in ((character, 1.0), (semantic_hits, 1.5)):
-        for rank, hit in enumerate(hits, start=1):
-            source_id = hit["metadata"].get("source_chunk_id", hit["id"])
-            candidate = fused.setdefault(source_id, {**hit, "id": source_id, "rrf_score": 0.0, "retrieval_mode": "rank_fusion", "search_sources": []})
-            # The existing signed character hash is retained as recall support,
-            # while trained semantic retrieval has a modest rank-only priority.
-            # This is not a comparison of the two distance scales.
-            candidate["rrf_score"] += weight / (60 + rank)
-            candidate["search_sources"].append(hit["search_source"])
+    semantic_hits = _semantic_hits(query, documents=documents, limit=top_k * 5, guide_no=None, chroma_dir=chroma_dir, embedder=semantic_embedder, require_index=True)
     by_guide: dict[str, int] = {}
     selected: list[dict] = []
-    for hit in sorted(fused.values(), key=lambda value: value["rrf_score"], reverse=True):
+    for hit in _fuse([(character, 1.0), (semantic_hits, 1.5)]):
         metadata = hit["metadata"]
         if metadata.get("source_type") != "document" or metadata.get("table_candidate"):
             continue
