@@ -175,7 +175,7 @@ def test_withhold_reason_names_the_failing_stage():
         (Model({"answer": text, "claims": [claim(text, "원문에 없는 다른 문장입니다")]}, []), "quote_not_in_source"),
         (Model({"answer": text, "claims": [claim(text)]}, ["contradicted"]), "semantic_contradicted"),
         (Model({"answer": text, "claims": [claim(text)]}, ["uncertain"]), "semantic_uncertain"),
-        (Model({"answer": text, "claims": [{"text": "보호장갑을 착용한다.", "evidence": [{"number": 1, "quote": QUOTE}]}]}, []), "no_cited_claim"),
+        (Model({"answer": text, "claims": [{"text": "보호장갑을 착용한다.", "evidence": []}]}, []), "no_cited_claim"),
     ]
     for model, reason in cases:
         assert run(model)["withhold_reason"] == reason
@@ -246,3 +246,53 @@ def test_inline_citation_without_evidence_has_its_own_code():
     text = "보호장갑을 착용한다 [1]."
     result = run(Model({"answer": text, "claims": [{"text": text, "evidence": []}]}, []))
     assert result["withhold_reason"] == "citation_without_evidence"
+
+
+def test_evidence_without_inline_mark_is_cited_and_still_verified():
+    unmarked = {"text": "보호장갑을 착용한다.", "evidence": [{"number": 1, "quote": QUOTE}]}
+    result = run(Model({"answer": "x", "claims": [unmarked]}, ["supported"]))
+    assert result["status"] == "answered"
+    assert result["answer"] == "보호장갑을 착용한다.[1]"
+    assert run(Model({"answer": "x", "claims": [unmarked]}, ["uncertain"]))["withhold_reason"] == "semantic_uncertain"
+    fabricated = {"text": "보호장갑을 착용한다.", "evidence": [{"number": 1, "quote": "원문에 없는 다른 문장입니다"}]}
+    assert run(Model({"answer": "x", "claims": [fabricated]}, []))["withhold_reason"] == "quote_not_in_source"
+
+
+def test_trailing_characters_after_the_json_object_are_ignored():
+    text = "보호장갑을 착용한다 [1]."
+    model = Model({"answer": text, "claims": [claim(text)]}, ["supported"])
+    model.responses[0] += "]}"
+    assert run(model)["status"] == "answered"
+
+
+def test_quote_joining_a_heading_and_a_later_item_is_shown_as_fragments():
+    from safeguide.answer import _quote_fragments
+
+    page = "5.2.5. 근로자의 준수사항 (1) 국소배기장치를 정지시키지 않는다. (2) 흄이 비산되지 않게 한다. (4) 지급된 보호구는 반드시 착용한다."
+    assert _quote_fragments("(2) 흄이 비산되지 않게 한다.", page) == ["(2) 흄이 비산되지 않게 한다."]
+    assert _quote_fragments("5.2.5.근로자의준수사항 (4) 지급된보호구는 반드시 착용한다.", page) == ["5.2.5. 근로자의 준수사항", "(4) 지급된 보호구는 반드시 착용한다."]
+    # Out of page order, too short a fragment, or text absent from the page.
+    assert _quote_fragments("(4) 지급된 보호구는 반드시 착용한다. 5.2.5. 근로자의 준수사항", page) is None
+    assert _quote_fragments("5.2.5. 근로자의 준수사항 반드시 착용", page) is None
+    assert _quote_fragments("5.2.5. 근로자의 준수사항 (5) 마스크를 착용한다.", page) is None
+
+
+def test_fragment_quote_reaches_the_semantic_check_with_an_ellipsis():
+    page_text = "1. 보호구의 착용 기준 (1) 작업 전 상태를 확인한다. (2) 보호장갑을 착용한다. 끝." * 3
+    source = {**SOURCE, "text": page_text}
+    text = "보호장갑을 착용한다 [1]."
+    model = Model({"answer": text, "claims": [claim(text, "1. 보호구의 착용 기준 (2) 보호장갑을 착용한다.")]}, ["supported"])
+    result = build_answer_graph(model=model, retriever=retriever([source])).invoke({"question": "보호장갑?", "top_k": 3})
+    assert result["status"] == "answered"
+    assert result["claims"][0]["evidence"][0]["quote"] == "1. 보호구의 착용 기준 … (2) 보호장갑을 착용한다."
+
+
+def test_question_echo_with_real_quotes_is_never_an_answer():
+    # Seen in evaluation: an off-topic question repeated as the "claim", with
+    # genuine quotes from the page and no inline mark.
+    question = "보호장갑 사용 방법?"
+    for text in (question, "보호장갑은 언제 착용하나요?", "보호장갑 사용 방법 [1]"):
+        echoed = {"text": text, "evidence": [{"number": 1, "quote": QUOTE}]}
+        result = run(Model({"answer": text, "claims": [echoed]}, ["supported"]))
+        assert result["status"] == "insufficient_evidence", text
+        assert result["withhold_reason"] == "no_cited_claim"

@@ -100,7 +100,9 @@ def _json(content: str) -> dict:
     text = content.strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
-    value = json.loads(text)
+    # Parse the first JSON value and ignore stray trailing characters (models
+    # sometimes close a bracket twice).  The schema is still validated after.
+    value, _ = json.JSONDecoder().raw_decode(text)
     if not isinstance(value, dict):
         raise Rejected("model_output_invalid", "Model response must be a JSON object")
     return value
@@ -108,6 +110,44 @@ def _json(content: str) -> dict:
 
 def _normal(value: str) -> str:
     return "".join(value.split())
+
+
+MIN_FRAGMENT = 8
+MAX_FRAGMENTS = 3
+ELLIPSIS = " … "
+OPENING = "([{<“‘「『〈《"
+
+
+def _quote_fragments(quote: str, source_text: str) -> list[str] | None:
+    """Return the source text the quote copies, as 1-3 verbatim fragments in page order.
+
+    Models often join a section heading and one of its items, leaving out the
+    items in between.  Every fragment must appear verbatim (whitespace aside)
+    on the cited page, after the previous one, and be at least 8 characters,
+    so nothing outside the page can enter.  The fragments are returned as they
+    are written in the source and shown joined by an ellipsis.  ``None`` means
+    the quote does not come from this page.
+    """
+    wanted = _normal(quote)
+    positions = [index for index, character in enumerate(source_text) if not character.isspace()]
+    compact = "".join(source_text[index] for index in positions)
+    fragments: list[str] = []
+    cursor = start = 0
+    while start < len(wanted):
+        end = start + MIN_FRAGMENT
+        if end > len(wanted) or compact.find(wanted[start:end], cursor) < 0:
+            return None
+        while end < len(wanted) and compact.find(wanted[start:end + 1], cursor) >= 0:
+            end += 1
+        # An opening bracket belongs to the next item, not to this fragment.
+        while end < len(wanted) and end - start > MIN_FRAGMENT and wanted[end - 1] in OPENING:
+            end -= 1
+        found = compact.find(wanted[start:end], cursor)
+        fragments.append(source_text[positions[found]:positions[found + end - start - 1] + 1])
+        if len(fragments) > MAX_FRAGMENTS:
+            return None
+        cursor, start = found + end - start, end
+    return fragments
 
 
 GUIDE_NUMBER = re.compile(r"\b[A-Z]-\d+-\d{4}\b")
@@ -132,7 +172,7 @@ def _check_claim_numbers(text: str, quotes: list[str]) -> None:
         raise Rejected("number_not_in_quote", "Claim states a number absent from its cited quotes")
 
 
-def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer") -> tuple[str, list[dict], list[dict], int]:
+def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", question: str | None = None) -> tuple[str, list[dict], list[dict], int]:
     """Verify quote existence and provenance; semantic support is checked separately.
 
     A sentence with no inline citation at all (typically framing such as "다음과
@@ -158,7 +198,16 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer") ->
         text, evidence = claim.get("text"), claim.get("evidence")
         if not isinstance(text, str) or not text.strip():
             raise Rejected("model_output_invalid", "Claim needs text")
+        bare = _normal(CITATION_MARK.sub("", text)).rstrip(".")
+        if bare.endswith("?") or (question and bare == _normal(question).rstrip(".?")):
+            dropped += 1  # a question or an echo of the user's question is not a claim
+            continue
         numbers = {int(number) for number in re.findall(r"\[(\d+)\]", text)}
+        if not numbers and isinstance(evidence, list) and evidence and all(isinstance(item, dict) and type(item.get("number")) is int for item in evidence):
+            # Evidence given but the inline mark forgotten: cite the evidence
+            # sources.  The quotes below are verified exactly as for marked claims.
+            numbers = {item["number"] for item in evidence}
+            text = text.rstrip() + "".join(f"[{number}]" for number in sorted(numbers))
         if not numbers:
             dropped += 1  # uncited sentence: never shown, never fails the answer
             continue
@@ -174,8 +223,10 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer") ->
             if not isinstance(quote, str) or not 8 <= len(_normal(quote)) <= 400:
                 raise Rejected("quote_length_invalid", "Evidence quote is missing or too short")
             source = sources[number - 1]
-            if _normal(quote) not in _normal(source["text"]):
+            fragments = _quote_fragments(quote, source["text"])
+            if fragments is None:
                 raise Rejected("quote_not_in_source", "Evidence quote is absent from the cited page")
+            quote = fragments[0] if len(fragments) == 1 else ELLIPSIS.join(fragments)
             checked_evidence.append({"number": number, "quote": quote, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]})
         if numbers != {item["number"] for item in checked_evidence}:
             raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
@@ -252,7 +303,7 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
             "response": str(response.content),
         })
         try:
-            answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"))
+            answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"), question=state["question"])
             _verify_claims_semantically(claims, llm=llm)
         except Exception as error:
             _record({"step": "rejected", "code": _rejection_code(error, "verification_failed"), "detail": str(error)})
