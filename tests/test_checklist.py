@@ -45,3 +45,11 @@ def test_checklist_requires_structured_semantically_supported_action():
     assert build_answer_graph(model=Model("supported"), retriever=search).invoke(state)["status"] == "answered"
     rejected = build_answer_graph(model=Model("uncertain"), retriever=search).invoke(state)
     assert (rejected["status"], rejected["answer"], rejected["citations"]) == ("insufficient_evidence", INSUFFICIENT, [])
+
+
+def test_checklist_query_follows_the_guide_series():
+    from safeguide.checklist import checklist_query
+
+    assert checklist_query({"techGdlnNo": "A-1-2018", "techGdlnNm": "구리에 대한 작업환경측정,분석 기술지침"}) == "구리 시료 채취 분석 점검"
+    query = checklist_query({"techGdlnNo": "C-49-2012", "techGdlnNm": "안전대 사용지침"})
+    assert query.startswith("안전대 사용지침") and "시료" not in query

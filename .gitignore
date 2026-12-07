@@ -1,4 +1,4 @@
-﻿# Secrets: never commit real keys
+# Secrets: never commit real keys
 .env
 .env.*
 !.env.example
@@ -27,3 +27,4 @@ data/ingest_search_cache.json
 
 # Evaluation diagnostics hold raw model output and PDF-derived text
 data/eval/*/diagnostics/
+data/*_progress.json

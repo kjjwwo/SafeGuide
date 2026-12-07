@@ -1,4 +1,4 @@
-"""SafeGuide AI Streamlit MVP: F2009-F2012."""
+"""SafeGuide AI Streamlit app: guide discovery, grounded Q&A, source preview and checklist draft."""
 
 from __future__ import annotations
 

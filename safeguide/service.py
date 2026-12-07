@@ -1,4 +1,4 @@
-"""F2009: selected-guide preparation and isolated chat state."""
+"""Selected-guide preparation, question routing and per-guide chat state."""
 
 from __future__ import annotations
 

@@ -17,6 +17,8 @@ TEST_ENV = {
     "LLM_PROVIDER": "gms",
     "LLM_MODEL": "",
     "GMS_KEY": "test-dummy-gms-key",
+    # Reserved test domain: a request that escapes the test doubles cannot resolve.
+    "GMS_BASE_URL": "https://gms.example.invalid/v1/",
     "OPENAI_API_KEY": "",
     "ANTHROPIC_API_KEY": "",
     "EMBEDDING_PROVIDER": "gms",

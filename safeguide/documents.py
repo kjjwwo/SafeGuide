@@ -1,4 +1,4 @@
-"""F2004: search KOSHA API, select real candidates and cache their PDFs."""
+"""Search the KOSHA API, select real candidates and cache their PDFs."""
 
 from __future__ import annotations
 

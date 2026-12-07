@@ -1,4 +1,4 @@
-"""F2002: deterministic Korean-friendly local vectors in separate Chroma collections."""
+"""Deterministic Korean-friendly local vectors in separate Chroma collections."""
 
 from __future__ import annotations
 

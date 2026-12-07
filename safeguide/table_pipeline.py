@@ -1,4 +1,4 @@
-"""F2012: preserve PDF table candidates for review without treating them as facts.
+"""Preserve PDF table candidates for review without treating them as facts.
 
 The JSON produced here is deliberately a review artifact.  It is not sent to the
 answer index, because a visually plausible cell extraction is not enough to make

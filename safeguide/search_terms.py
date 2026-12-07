@@ -1,14 +1,10 @@
-"""F2003: generate KOSHA title search terms with the configured LLM (GMS, OpenAI or Claude)."""
+"""Generate KOSHA title search terms with the configured LLM."""
 
 from __future__ import annotations
 
 import json
 
 from .llm import chat_model
-
-# Backward-compatible name: now returns the model of the configured provider.
-gms_model = chat_model
-
 
 def parse_search_terms(content: str) -> list[str]:
     text = content.strip()

@@ -1,4 +1,4 @@
-"""F2001: collect and validate KOSHA GUIDE metadata."""
+"""Collect and validate KOSHA GUIDE metadata."""
 
 from __future__ import annotations
 

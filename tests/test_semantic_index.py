@@ -76,7 +76,8 @@ def test_embedding_request_retries_a_transient_status_without_logging_content(mo
     import requests
     import safeguide.semantic_index as semantic_index
 
-    monkeypatch.setattr(semantic_index.os, "getenv", lambda name, default="": "unit-test-placeholder" if name == "GMS_KEY" else default)
+    settings = {"GMS_KEY": "unit-test-placeholder", "GMS_BASE_URL": "https://gms.example.invalid/v1/"}
+    monkeypatch.setattr(semantic_index.os, "getenv", lambda name, default="": settings.get(name, default))
     monkeypatch.setattr(semantic_index.time, "sleep", lambda delay: None)
 
     class Response:
