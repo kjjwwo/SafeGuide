@@ -30,7 +30,7 @@ def claim(text, quote=QUOTE):
 
 class Model:
     def __init__(self, generated, verdicts):
-        self.responses = [json.dumps(generated), *[json.dumps({"verdict": value}) for value in verdicts]]
+        self.responses = [json.dumps(generated), *[json.dumps(value if isinstance(value, dict) else {"verdict": value, "answers_question": True}) for value in verdicts]]
         self.calls = 0
 
     def invoke(self, messages):
@@ -296,3 +296,33 @@ def test_question_echo_with_real_quotes_is_never_an_answer():
         result = run(Model({"answer": text, "claims": [echoed]}, ["supported"]))
         assert result["status"] == "insufficient_evidence", text
         assert result["withhold_reason"] == "no_cited_claim"
+
+
+def test_supported_claim_that_does_not_answer_the_question_is_withheld():
+    # Seen in held-out evaluation: an out-of-scope question answered with a
+    # true but unrelated sentence from the selected guide.
+    text = "보호장갑을 착용한다 [1]."
+    off_topic = {"verdict": "supported", "answers_question": False}
+    result = run(Model({"answer": text, "claims": [claim(text)]}, [off_topic]))
+    assert result["status"] == "insufficient_evidence"
+    assert result["withhold_reason"] == "claim_off_topic"
+    missing_field = {"verdict": "supported"}
+    assert run(Model({"answer": text, "claims": [claim(text)]}, [missing_field]))["withhold_reason"] == "claim_off_topic"
+
+
+def test_only_claims_that_answer_the_question_are_shown():
+    first, second = "보호장갑을 착용한다 [1].", "작업 전 상태를 확인한다 [2]."
+    source2 = {**SOURCE, "id": "A-1-2018:p4:c1", "metadata": {**SOURCE["metadata"], "page": 4}}
+    model = Model({"answer": "x", "claims": [claim(first), {"text": second, "evidence": [{"number": 2, "quote": "작업 전 상태를 확인한다."}]}]},
+                  [{"verdict": "supported", "answers_question": True}, {"verdict": "supported", "answers_question": False}])
+    result = build_answer_graph(model=model, retriever=retriever([SOURCE, source2])).invoke({"question": "보호장갑 사용 방법?", "top_k": 3})
+    assert result["status"] == "answered"
+    assert result["answer"] == first
+    assert [citation["number"] for citation in result["citations"]] == [1]
+    assert result["dropped_uncited_claims"] == 1
+
+
+def test_checklist_mode_does_not_ask_for_relevance():
+    text = "- [ ] 보호장갑을 착용한다 [1]."
+    model = Model({"answer": text, "claims": [claim(text)]}, [{"verdict": "supported"}])
+    assert run(model, mode="checklist")["status"] == "answered"

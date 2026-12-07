@@ -80,6 +80,7 @@ WITHHOLD_REASONS = {
     "unverified_guide_number": "검증되지 않은 지침 번호가 답변에 있었습니다.",
     "semantic_contradicted": "인용 문구가 주장과 반대되는 내용이었습니다.",
     "semantic_uncertain": "인용 문구가 주장을 직접 뒷받침하는지 확인되지 않았습니다.",
+    "claim_off_topic": "원문으로 확인된 문장이 질문에 대한 답이 아니었습니다.",
     "semantic_invalid": "근거 검증 응답을 해석하지 못했습니다.",
     "semantic_check_error": "근거 검증 모델 호출에 실패했습니다.",
     "semantic_index_unavailable": "의미 색인이 준비되지 않았습니다.",

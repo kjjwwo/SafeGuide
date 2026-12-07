@@ -252,22 +252,50 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", qu
     return answer.strip(), citations, checked_claims, dropped
 
 
-def _verify_claims_semantically(claims: list[dict], *, llm) -> None:
-    """Use the configured LLM as a conservative checker; error and uncertainty never imply support."""
+def _verify_claims_semantically(claims: list[dict], *, llm, question: str | None = None) -> list[dict]:
+    """Use the configured LLM as a conservative checker; error and uncertainty never imply support.
+
+    With ``question``, the same call also judges whether the claim answers it.
+    A supported claim that does not is dropped (a true but unrelated sentence
+    must not answer the question); if none answers it, the answer is withheld.
+    Returns the claims that are both supported and relevant.
+    """
+    relevance = (
+        ' Also decide whether the claim answers the QUESTION (gives the information asked for, not merely a related fact).'
+        ' Return ONLY JSON: {"verdict":"supported"|"contradicted"|"uncertain","answers_question":true|false}.'
+        if question else ' Return ONLY JSON: {"verdict":"supported"|"contradicted"|"uncertain"}.'
+    )
+    kept: list[dict] = []
     for claim in claims:
         evidence = "\n".join(f"[{item['number']}] guide={item['guide_no']}; page={item['page']}; quote={item['quote']}" for item in claim["evidence"])
         messages = [
-            ("system", "You are a conservative entailment checker. Decide only whether the supplied source quotes support the claim. A quote merely existing is not support. Reject reversed polarity, added prohibition or obligation, added condition, unrelated statements, and uncertainty. KOSHA GUIDE is technical guidance, not itself a legal obligation. Return ONLY JSON: {\"verdict\":\"supported\"|\"contradicted\"|\"uncertain\"}. Use supported only when the claim follows directly from the quotes."),
-            ("human", f"CLAIM:\n{claim['text']}\n\nSOURCE QUOTES:\n{evidence}"),
+            ("system", "You are a conservative entailment checker. Decide whether the supplied source quotes support the claim. A quote merely existing is not support. Reject reversed polarity, added prohibition or obligation, added condition, unrelated statements, and uncertainty. KOSHA GUIDE is technical guidance, not itself a legal obligation. Use supported only when the claim follows directly from the quotes." + relevance),
+            ("human", (f"QUESTION:\n{question}\n\n" if question else "") + f"CLAIM:\n{claim['text']}\n\nSOURCE QUOTES:\n{evidence}"),
         ]
         try:
-            verdict = _json(str(llm.invoke(messages).content)).get("verdict")
+            payload = _json(str(llm.invoke(messages).content))
         except Exception:
             raise Rejected("semantic_check_error", "Semantic checker failed") from None
-        _record({"step": "semantic_check", "claim": claim["text"], "quotes": [item["quote"] for item in claim["evidence"]], "verdict": verdict})
+        verdict = payload.get("verdict")
+        # Only an explicit true counts: a missing or malformed field is not relevance.
+        answers = payload.get("answers_question") is True if question else True
+        _record({"step": "semantic_check", "claim": claim["text"], "quotes": [item["quote"] for item in claim["evidence"]], "verdict": verdict, "answers_question": answers})
         if verdict != "supported":
             label = verdict if verdict in {"contradicted", "uncertain"} else "invalid"
             raise Rejected(f"semantic_{label}", "Claim is not semantically supported")
+        if answers:
+            kept.append(claim)
+    if not kept:
+        raise Rejected("claim_off_topic", "No supported claim answers the question")
+    return kept
+
+
+def _render(claims: list[dict], sources: list[dict]) -> tuple[str, list[dict]]:
+    """Answer text and citation list for the claims that remain after verification."""
+    used = {item["number"] for claim in claims for item in claim["evidence"]}
+    answer = "\n".join(claim["text"] for claim in claims)
+    citations = [{"number": index, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]} for index, source in enumerate(sources, start=1) if index in used]
+    return answer, citations
 
 
 def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=None):
@@ -304,7 +332,12 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
         })
         try:
             answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"), question=state["question"])
-            _verify_claims_semantically(claims, llm=llm)
+            # A checklist request is an instruction, not a question to answer.
+            relevant = _verify_claims_semantically(claims, llm=llm, question=state["question"] if state.get("mode", "answer") == "answer" else None)
+            if len(relevant) < len(claims):
+                dropped += len(claims) - len(relevant)
+                claims = relevant
+                answer, citations = _render(claims, sources)
         except Exception as error:
             _record({"step": "rejected", "code": _rejection_code(error, "verification_failed"), "detail": str(error)})
             return withhold(_rejection_code(error, "verification_failed"))
