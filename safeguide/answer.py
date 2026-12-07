@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TypedDict
 
@@ -18,6 +20,28 @@ MAX_DOCUMENT_DISTANCE = 0.85
 # Explicit requests for a table cell, formula or exact value.  "표" must start a
 # word so that 대표·발표·표시·표준 do not trigger a withhold.
 EXACT_TABLE_REQUEST = re.compile(r"(?<![가-힣])표\s*\d|(?<![가-힣])표(?:의|에서|에)(?=\s|$)|수식|계산|정확한\s*(?:수치|값)")
+
+
+# Opt-in record of each generation step (sources, raw model output, verdicts)
+# for offline failure analysis.  Only the evaluation CLI enables it and writes
+# the records to a git-ignored file; results shown in the UI never carry it.
+_diagnostics: ContextVar[list | None] = ContextVar("safeguide_answer_diagnostics", default=None)
+
+
+@contextmanager
+def collect_diagnostics():
+    records: list[dict] = []
+    token = _diagnostics.set(records)
+    try:
+        yield records
+    finally:
+        _diagnostics.reset(token)
+
+
+def _record(entry: dict) -> None:
+    records = _diagnostics.get()
+    if records is not None:
+        records.append(entry)
 
 
 class Rejected(ValueError):
@@ -189,6 +213,7 @@ def _verify_claims_semantically(claims: list[dict], *, llm) -> None:
             verdict = _json(str(llm.invoke(messages).content)).get("verdict")
         except Exception:
             raise Rejected("semantic_check_error", "Semantic checker failed") from None
+        _record({"step": "semantic_check", "claim": claim["text"], "quotes": [item["quote"] for item in claim["evidence"]], "verdict": verdict})
         if verdict != "supported":
             label = verdict if verdict in {"contradicted", "uncertain"} else "invalid"
             raise Rejected(f"semantic_{label}", "Claim is not semantically supported")
@@ -221,10 +246,16 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
         except Exception:
             # Provider errors can carry request details: keep only the category.
             return withhold("model_error")
+        _record({
+            "step": "generate", "question": state["question"],
+            "sources": [{"number": index, "guide_no": source["guide_no"], "page": source["page"], "id": source["id"]} for index, source in enumerate(sources, start=1)],
+            "response": str(response.content),
+        })
         try:
             answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"))
             _verify_claims_semantically(claims, llm=llm)
         except Exception as error:
+            _record({"step": "rejected", "code": _rejection_code(error, "verification_failed"), "detail": str(error)})
             return withhold(_rejection_code(error, "verification_failed"))
         return {"answer": answer, "citations": citations, "claims": claims, "status": "answered", "dropped_uncited_claims": dropped}
 

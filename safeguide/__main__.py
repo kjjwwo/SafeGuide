@@ -17,12 +17,43 @@ from .documents import download_pdf
 from .metadata import load_metadata, metadata_path
 from .table_pipeline import extract_table_candidates, render_table_review_images, save_review_markdown, save_table_review_json
 from .semantic_index import cleanup_deleted_source_vectors, index_semantic_chunks
-from .evaluation import evaluate_cases, format_report_markdown, load_evaluation_cases
+from .evaluation import aggregate_runs, evaluate_cases, format_repeated_markdown, format_report_markdown, load_evaluation_cases
+
+
+def evaluation_config(cases_path: Path, *, top_k: int) -> dict:
+    """Settings that must match for two evaluation summaries to be comparable."""
+    import hashlib
+    import os
+    import subprocess
+    from datetime import datetime
+
+    from .index import open_collections
+    from .llm import DEFAULT_MODELS, chat_provider
+    from .semantic_index import open_semantic_collection
+
+    def git(*args: str) -> str:
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return "unknown"
+
+    provider = chat_provider()
+    _, documents = open_collections()
+    return {
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "commit": git("rev-parse", "--short", "HEAD") + (" (uncommitted changes)" if git("status", "--porcelain", "--untracked-files=no") else ""),
+        "provider": provider,
+        "model": os.getenv("LLM_MODEL", "").strip() or DEFAULT_MODELS[provider],
+        "top_k": top_k,
+        "cases_sha256": hashlib.sha256(cases_path.read_bytes()).hexdigest()[:12],
+        "document_chunks": documents.count(),
+        "semantic_chunks": open_semantic_collection().count(),
+    }
 
 
 def run_evaluation(cases_path: Path, *, top_k: int, only: list[str] | None = None) -> dict:
     """Run evaluation cases against the real pipeline (prepares PDFs as needed)."""
-    from .answer import answer_all_guides
+    from .answer import _record, answer_all_guides
     from .llm import chat_key_name, has_chat_key
     from .service import answer_for_guide, prepare_guide
 
@@ -36,6 +67,7 @@ def run_evaluation(cases_path: Path, *, top_k: int, only: list[str] | None = Non
 
     def answerer(case: dict) -> dict:
         print(f"[{case['id']}] {case['question']}", flush=True)
+        _record({"step": "case", "id": case["id"]})
         if case["guide_no"] is None:
             return answer_all_guides(case["question"], top_k=max(4, top_k))
         item = by_number.get(case["guide_no"])
@@ -84,7 +116,9 @@ def main() -> None:
     evaluate_command.add_argument("--cases", type=Path, default=Path("data/evaluation_cases.json"))
     evaluate_command.add_argument("--top-k", type=int, default=5)
     evaluate_command.add_argument("--only", nargs="+", help="Run only these case ids")
-    evaluate_command.add_argument("--output", type=Path, default=Path("data/eval_report"), help="Writes <output>.json and <output>.md")
+    evaluate_command.add_argument("--output", type=Path, default=Path("data/eval_report"), help="Single run: writes <output>.json and <output>.md")
+    evaluate_command.add_argument("--repeat", type=int, default=1, help="Run every case N times and report mean, spread and per-case stability")
+    evaluate_command.add_argument("--label", help="With --repeat: writes data/eval/<label>/ (runs, summary, git-ignored diagnostics)")
     args = parser.parse_args()
     if args.command == "collect":
         records, total, source = collect(args.source)
@@ -137,6 +171,28 @@ def main() -> None:
         if removed is not None:
             result["deleted_source_vectors_removed"] = removed
         print(json.dumps(result, ensure_ascii=False))
+    elif args.command == "evaluate" and args.repeat > 1:
+        from .answer import collect_diagnostics
+
+        if not args.label:
+            parser.error("--repeat needs --label")
+        output_dir = Path("data/eval") / args.label
+        (output_dir / "diagnostics").mkdir(parents=True, exist_ok=True)
+        config = evaluation_config(args.cases, top_k=args.top_k)
+        reports = []
+        for run in range(1, args.repeat + 1):
+            print(f"=== run {run}/{args.repeat} ===", flush=True)
+            with collect_diagnostics() as records:
+                report = run_evaluation(args.cases, top_k=args.top_k, only=args.only)
+            reports.append(report)
+            (output_dir / f"run{run}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            lines = [json.dumps(record, ensure_ascii=False) for record in records]
+            (output_dir / "diagnostics" / f"run{run}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        summary = aggregate_runs(reports, config=config)
+        (output_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        markdown = format_repeated_markdown(summary)
+        (output_dir / "summary.md").write_text(markdown, encoding="utf-8")
+        print(markdown)
     elif args.command == "evaluate":
         report = run_evaluation(args.cases, top_k=args.top_k, only=args.only)
         args.output.parent.mkdir(parents=True, exist_ok=True)

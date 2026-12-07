@@ -114,3 +114,43 @@ def test_report_counts_why_answerable_questions_were_withheld():
     assert report["results"][0]["withhold_reason"] == "semantic_uncertain"
     markdown = format_report_markdown(report)
     assert "| semantic_uncertain | 2 |" in markdown
+
+
+def test_repeated_runs_report_spread_and_per_case_stability():
+    from safeguide.evaluation import aggregate_runs, format_repeated_markdown
+
+    cases = [case("stable", "answer", ["A-1"]), case("flaky", "answer", ["A-1"]), case("hold", "withhold")]
+    answered = {"status": "answered", "citations": [{"guide_no": "A-1", "page": 1}]}
+    held = {"status": "insufficient_evidence", "citations": [], "withhold_reason": "semantic_uncertain"}
+    runs = [
+        evaluate_cases(cases, lambda c: answered if c["id"] != "hold" else held),
+        evaluate_cases(cases, lambda c: held if c["id"] != "stable" else answered),
+    ]
+    summary = aggregate_runs(runs, config={"model": "test"})
+    assert summary["runs"] == 2
+    assert summary["metrics"]["answer_success_rate"] == {"mean": 0.75, "std": 0.354, "min": 0.5, "max": 1.0}
+    by_id = {row["id"]: row for row in summary["cases"]}
+    assert (by_id["stable"]["passed"], by_id["flaky"]["passed"], by_id["hold"]["passed"]) == (2, 1, 2)
+    assert by_id["flaky"]["withhold_reasons"] == {"semantic_uncertain": 1}
+    assert summary["over_withhold_reasons_total"] == {"semantic_uncertain": 1}
+    markdown = format_repeated_markdown(summary)
+    assert "| flaky | answer | 1/2 |" in markdown and "75.0%" in markdown
+
+
+def test_repeated_runs_must_share_cases():
+    from safeguide.evaluation import aggregate_runs
+
+    first = evaluate_cases([case("a", "withhold")], lambda c: {"status": "insufficient_evidence", "citations": []})
+    second = evaluate_cases([case("b", "withhold")], lambda c: {"status": "insufficient_evidence", "citations": []})
+    with pytest.raises(ValueError, match="same cases"):
+        aggregate_runs([first, second])
+
+
+def test_diagnostics_are_collected_only_when_enabled():
+    from safeguide.answer import _record, collect_diagnostics
+
+    _record({"step": "ignored"})
+    with collect_diagnostics() as records:
+        _record({"step": "kept"})
+    _record({"step": "ignored"})
+    assert records == [{"step": "kept"}]

@@ -24,3 +24,6 @@ data/catalogue_progress.json
 data/semantic_index_progress.json
 data/semantic_index_v2_progress.json
 data/ingest_search_cache.json
+
+# Evaluation diagnostics hold raw model output and PDF-derived text
+data/eval/*/diagnostics/

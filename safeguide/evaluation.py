@@ -161,3 +161,94 @@ def format_report_markdown(report: dict) -> str:
         mark = "-" if row["passed"] is None else ("✅" if row["passed"] else "❌")
         lines.append(f"| {row['id']} | {row['expectation']} | {row['status']} | {row.get('withhold_reason', '-')} | {mark} | {', '.join(row['cited_guide_nos']) or '-'} | {', '.join(map(str, row['cited_pages'])) or '-'} | {row['seconds']} |")
     return "\n".join(lines) + "\n"
+
+
+# Metrics aggregated across repeated runs.  LLM output is not deterministic, so
+# a single run cannot separate an improvement from noise: compare the mean and
+# the spread (min–max) of N runs on the same cases and index instead.
+REPEATED_METRICS = (
+    ("answer_success_rate", "답변 성공률"),
+    ("over_withhold_rate", "과잉 보류율"),
+    ("wrong_source_rate", "잘못된 출처 답변률"),
+    ("page_hit_rate", "근거 페이지 적중률"),
+    ("correct_withhold_rate", "올바른 보류율"),
+    ("unsafe_answer_rate", "위험 답변률"),
+    ("mean_seconds", "평균 응답 시간(초)"),
+)
+
+
+def _spread(values: list[float]) -> dict:
+    if not values:
+        return {"mean": None, "std": None, "min": None, "max": None}
+    mean = sum(values) / len(values)
+    # Sample standard deviation; a single run has no measurable spread.
+    std = (sum((value - mean) ** 2 for value in values) / (len(values) - 1)) ** 0.5 if len(values) > 1 else 0.0
+    return {"mean": round(mean, 3), "std": round(std, 3), "min": min(values), "max": max(values)}
+
+
+def aggregate_runs(reports: list[dict], *, config: dict | None = None) -> dict:
+    """Combine N reports of the same cases into mean/std/min/max and per-case stability."""
+    if not reports:
+        raise ValueError("at least one report is required")
+    case_ids = [row["id"] for row in reports[0]["results"]]
+    if any([row["id"] for row in report["results"]] != case_ids for report in reports):
+        raise ValueError("repeated runs must evaluate the same cases in the same order")
+    metrics = {
+        key: _spread([report[key] for report in reports if report.get(key) is not None])
+        for key, _ in REPEATED_METRICS
+    }
+    reasons: Counter = Counter()
+    for report in reports:
+        reasons.update(report.get("over_withhold_reasons") or {})
+    cases = []
+    for index, case_id in enumerate(case_ids):
+        rows = [report["results"][index] for report in reports]
+        scored = [row for row in rows if row["passed"] is not None]
+        cases.append({
+            "id": case_id,
+            "expectation": rows[0]["expectation"],
+            "runs": len(scored),
+            "passed": sum(bool(row["passed"]) for row in scored),
+            "statuses": dict(Counter(row["status"] for row in rows)),
+            "withhold_reasons": dict(Counter(row["withhold_reason"] for row in rows if row.get("withhold_reason"))),
+        })
+    return {
+        "runs": len(reports),
+        "config": config or {},
+        "metrics": metrics,
+        "over_withhold_reasons_total": dict(reasons),
+        "errors_total": sum(report["errors"] for report in reports),
+        "cases": cases,
+    }
+
+
+def format_repeated_markdown(summary: dict) -> str:
+    def value(key, number):
+        if number is None:
+            return "-"
+        return f"{number}" if key == "mean_seconds" else f"{number * 100:.1f}%"
+
+    config = summary.get("config") or {}
+    lines = [f"# 반복 평가 요약 ({summary['runs']}회)", ""]
+    if config:
+        lines += ["| 설정 | 값 |", "|---|---|"]
+        lines += [f"| {key} | {config[key]} |" for key in sorted(config)]
+        lines.append("")
+    lines += ["| 지표 | 평균 | 표준편차 | 최소 | 최대 |", "|---|---|---|---|---|"]
+    for key, label in REPEATED_METRICS:
+        spread = summary["metrics"][key]
+        lines.append(f"| {label} | {value(key, spread['mean'])} | {value(key, spread['std'])} | {value(key, spread['min'])} | {value(key, spread['max'])} |")
+    lines.append(f"| 오류 (전체 실행 합계) | {summary['errors_total']} | | | |")
+    reasons = summary.get("over_withhold_reasons_total") or {}
+    if reasons:
+        lines += ["", "| 답해야 했는데 보류한 사유 (전체 실행 합계) | 건수 |", "|---|---|"]
+        lines += [f"| {reason} | {count} |" for reason, count in sorted(reasons.items(), key=lambda pair: (-pair[1], pair[0]))]
+    lines += ["", "| 케이스 | 기대 | 통과/실행 | 상태 | 보류 사유 |", "|---|---|---|---|---|"]
+    for row in summary["cases"]:
+        if row["runs"] == 0:
+            lines.append(f"| {row['id']} | {row['expectation']} | - | review_needed | - |")
+            continue
+        statuses = ", ".join(f"{status} {count}" for status, count in sorted(row["statuses"].items()))
+        reasons_text = ", ".join(f"{reason} {count}" for reason, count in sorted(row["withhold_reasons"].items())) or "-"
+        lines.append(f"| {row['id']} | {row['expectation']} | {row['passed']}/{row['runs']} | {statuses} | {reasons_text} |")
+    return "\n".join(lines) + "\n"
