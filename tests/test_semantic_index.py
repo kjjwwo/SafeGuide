@@ -1,7 +1,7 @@
 import json
 
 from safeguide.index import embedding, open_collections
-from safeguide.semantic_index import EMBEDDING_VERSION, embed_texts, index_semantic_chunks, open_semantic_collection, recover_semantic_index, semantic_index_coverage
+from safeguide.semantic_index import EMBEDDING_VERSION, MAX_EMBEDDING_TOKENS, embed_texts, embedding_input, index_semantic_chunks, open_semantic_collection, recover_semantic_index, semantic_index_coverage
 
 
 def seed_documents(db):
@@ -116,3 +116,15 @@ def test_recovery_retries_only_failed_chunks_and_prunes_deleted_sources(tmp_path
     pruned = recover_semantic_index(chroma_dir=db, progress_path=progress, embedder=lambda texts: [[1.0, 2.0] for _ in texts])
     assert pruned["deleted_source_vectors_removed"] == 1
     assert pruned["indexed_now"] == 0
+
+
+def test_embedding_input_cuts_only_chunks_over_the_token_limit():
+    import tiktoken
+
+    encoding = tiktoken.get_encoding("cl100k_base")
+    short = "안전밸브 설정압력 허용차"
+    assert embedding_input(short) == short
+    long = "안전밸브 설정압력 허용차 " * 3000
+    cut = embedding_input(long)
+    assert long.startswith(cut[:100])
+    assert len(encoding.encode(cut)) <= MAX_EMBEDDING_TOKENS

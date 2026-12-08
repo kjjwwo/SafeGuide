@@ -61,6 +61,22 @@ def semantic_index_coverage(chroma_dir: Path | None = None) -> tuple[int, int]:
     return semantic.count(), documents.count()
 
 
+MAX_EMBEDDING_TOKENS = 8_000  # text-embedding-3-small accepts 8,191 tokens
+
+
+def embedding_input(text: str) -> str:
+    """Cut a chunk to the model's token limit; the stored document stays whole.
+
+    Only one table chunk (M-1-2013 p.12, 11,806 tokens) exceeded the limit, so
+    its vector covers the first 8,000 tokens and its full text is still quoted.
+    """
+    import tiktoken  # installed with langchain-openai
+
+    encoding = tiktoken.get_encoding("cl100k_base")
+    tokens = encoding.encode(text)
+    return text if len(tokens) <= MAX_EMBEDDING_TOKENS else encoding.decode(tokens[:MAX_EMBEDDING_TOKENS])
+
+
 def embed_texts(texts: list[str], *, session: requests.Session | None = None, timeout: int = 60) -> list[list[float]]:
     """Call OpenAI or GMS without logging a key, source text, or response body.
 
@@ -204,7 +220,7 @@ def index_semantic_chunks(
         pending = pending_chunks[offset : offset + batch_size]
         started = time.monotonic()
         try:
-            vectors = make_embeddings([source["text"] for source, _, _ in pending])
+            vectors = make_embeddings([embedding_input(source["text"]) for source, _, _ in pending])
             elapsed_ms = round((time.monotonic() - started) * 1000)
             metrics["embedding_requests"] = int(metrics.get("embedding_requests", 0)) + 1
             metrics["embedding_chunks"] = int(metrics.get("embedding_chunks", 0)) + len(pending)
