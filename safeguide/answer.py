@@ -116,9 +116,6 @@ MIN_FRAGMENT = 8
 MAX_FRAGMENTS = 3
 ELLIPSIS = " … "
 OPENING = "([{<“‘「『〈《"
-# A list label such as "(10)", "(가)", "①" or "4." at the start of a quote
-# fragment.  Models renumber or re-attach these when copying long passages.
-LIST_LABEL = re.compile(r"\(?(?:\d{1,3}|[가-힣]|[ivxIVX]{1,4})[).](?!\d)|[①-⑳㉠-㉻ⅰ-ⅻ]")
 
 
 def _quote_fragments(quote: str, source_text: str) -> list[str] | None:
@@ -128,23 +125,17 @@ def _quote_fragments(quote: str, source_text: str) -> list[str] | None:
     items in between.  Every fragment must appear verbatim (whitespace aside)
     on the cited page, after the previous one, and be at least 8 characters,
     so nothing outside the page can enter.  The fragments are returned as they
-    are written in the source and shown joined by an ellipsis.  A list label
-    that does not match where a fragment starts is left out of the quote, so
-    the shown quote stays verbatim and a claim can no longer lean on that
-    label's number.  ``None`` means the quote does not come from this page.
+    are written in the source and shown joined by an ellipsis.  ``None`` means
+    the quote does not come from this page.
     """
     wanted = _normal(quote)
     positions = [index for index, character in enumerate(source_text) if not character.isspace()]
     compact = "".join(source_text[index] for index in positions)
     fragments: list[str] = []
-    cursor = start = skipped = 0
+    cursor = start = 0
     while start < len(wanted):
         end = start + MIN_FRAGMENT
         if end > len(wanted) or compact.find(wanted[start:end], cursor) < 0:
-            label = LIST_LABEL.match(wanted, start)
-            if label and skipped < MAX_FRAGMENTS:
-                start, skipped = label.end(), skipped + 1
-                continue
             return None
         while end < len(wanted) and compact.find(wanted[start:end + 1], cursor) >= 0:
             end += 1
@@ -156,7 +147,7 @@ def _quote_fragments(quote: str, source_text: str) -> list[str] | None:
         if len(fragments) > MAX_FRAGMENTS:
             return None
         cursor, start = found + end - start, end
-    return fragments or None
+    return fragments
 
 
 GUIDE_NUMBER = re.compile(r"\b[A-Z]-\d+-\d{4}\b")
@@ -174,6 +165,7 @@ def _check_claim_numbers(text: str, quotes: list[str]) -> None:
 
     The quote itself is already verified verbatim against the PDF page, so a
     copied number is grounded; a computed, converted or invented one is not.
+    Table chunks never reach this path (``_source_records`` drops them).
     """
     unsupported = _numeric_tokens(text) - set().union(*(_numeric_tokens(quote) for quote in quotes))
     if unsupported:

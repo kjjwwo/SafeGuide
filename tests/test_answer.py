@@ -326,15 +326,3 @@ def test_checklist_mode_does_not_ask_for_relevance():
     text = "- [ ] 보호장갑을 착용한다 [1]."
     model = Model({"answer": text, "claims": [claim(text)]}, [{"verdict": "supported"}])
     assert run(model, mode="checklist")["status"] == "answered"
-
-
-def test_misnumbered_list_labels_are_left_out_of_quotes():
-    from safeguide.answer import _quote_fragments
-
-    page = "(9) 접이식 사다리의 조인트 부분은 견고한 구조여야 한다. (10) 사다리 각 발판의 간격은 230mm∼400mm 이내여야 한다."
-    # The model renumbered item (9) as (10): the label is dropped, the text is still verbatim.
-    assert _quote_fragments("(10) 접이식 사다리의 조인트 부분은 견고한 구조여야 한다.", page) == ["접이식 사다리의 조인트 부분은 견고한 구조여야 한다."]
-    assert _quote_fragments("(가) 사다리 각 발판의 간격은 230mm∼400mm 이내여야 한다.", page) == ["사다리 각 발판의 간격은 230mm∼400mm 이내여야 한다."]
-    # A label alone, or a wrong decimal, is not a label to skip.
-    assert _quote_fragments("(10)", page) is None
-    assert _quote_fragments("2.80 사다리 각 발판의 간격은", page) is None
