@@ -242,7 +242,7 @@ Copy-Item .env.example .env   # 필요한 키 입력
 |---|---|---|
 | `data/metadata.json` | KOSHA 지침 메타데이터 1,039건 (번호·제목·고시일·원문 URL) | 280KB |
 | `data/pdfs/` (`SAFEGUIDE_PDF_DIR`) | 내려받은 원문 PDF 캐시 1,037개 (`T-25-2021`, `A-142-2018`은 KOSHA가 빈 파일 반환) | 465MB |
-| `data/chroma_full_v2/` (`SAFEGUIDE_CHROMA_DIR`) | Chroma 색인. 아래 세 컬렉션과 벡터가 모두 `chroma.sqlite3` 한 파일에 들어 있음 | 927MB |
+| `data/chroma_full_v2/` (`SAFEGUIDE_CHROMA_DIR`) | Chroma 색인. 텍스트·메타데이터·쓰기 기록은 `chroma.sqlite3`(604MB), 벡터 검색 인덱스는 컬렉션별 HNSW 폴더(약 208MB) | 783MB |
 | `data/table_reviews/` | 표 후보 검토 파일(`*.tables.json`, `*.tables.md`)과 표 영역 이미지. 사람 승인 경로용이며 답변 근거로는 쓰지 않음 | 124MB (이미지 108MB) |
 | `data/*_progress.json` | 색인·임베딩 진행 기록. 중단 후 이어서 처리할 때 사용 | 수십 KB |
 | `data/eval/<이름>/` | 반복 평가 결과(`run*.json`, `summary.*`). `diagnostics/`(모델 원문 응답)는 Git 제외 | 결과당 약 30~60KB |
@@ -256,7 +256,8 @@ Chroma 컬렉션:
 | `semantic_documents_text_embedding_3_small_v2` | 26,348 | `documents` 청크 ID와 원본 텍스트 해시 | `text-embedding-3-small` 1,536차원 (OpenAI/GMS API로 생성) |
 
 - 의미 임베딩은 API로 한 번 만든 뒤 로컬 Chroma에 저장되므로, 이후 검색에는 질문 1건의 임베딩 호출만 필요합니다. 11,634자짜리 표 청크 1개는 임베딩 입력 한도를 넘어 의미 벡터가 없고, 문자 해시 검색으로만 찾습니다.
-- 벡터는 HNSW 파일로 저장되지 않고 SQLite 기록 로그에 남아 있습니다(`index.HNSW_BATCHING`의 `sync_threshold` 100,000, Windows에서 HNSW 압축 실패를 피하려고 정한 값). 그래서 프로세스가 시작된 뒤 첫 검색에서 컬렉션마다 약 16초 동안 인덱스를 다시 만듭니다.
+- HNSW 인덱스는 1,000건마다 디스크에 저장됩니다(`index.HNSW_BATCHING`). 예전 값(100,000)에서는 인덱스가 저장되지 않아 프로세스마다 첫 검색에서 컬렉션당 약 16초씩 다시 만들었습니다. 지금은 첫 검색이 약 0.2~0.4초이고, 질문 하나를 새 프로세스에서 처리하는 데 LLM 호출을 포함해 약 13초가 걸립니다.
+- 예전 설정으로 만든 색인은 새 코드로 한 번 쓰면(예: `python -m safeguide index`) HNSW 파일이 만들어집니다. 쌓인 쓰기 기록은 앱을 끈 상태에서 `.venv\Scripts\chroma.exe vacuum --path data/chroma_full_v2 --force`로 정리합니다(1.2GB → 783MB).
 
 ## CLI 명세
 

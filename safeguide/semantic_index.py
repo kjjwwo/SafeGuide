@@ -18,7 +18,7 @@ from typing import Callable
 import chromadb
 import requests
 
-from .index import chroma_path, open_collections
+from .index import HNSW_BATCHING, _ensure_hnsw_batching, chroma_path, open_collections
 from .llm import embedding_endpoint
 
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -44,12 +44,9 @@ def _collection_metadata() -> dict[str, str | int]:
 
 def open_semantic_collection(path: Path | None = None):
     client = chromadb.PersistentClient(path=str(path or chroma_path()))
-    # Keep new vectors in SQLite's pending batch during a catalogue rebuild.
-    # This avoids the v1 HNSW compaction failure; Chroma can still query these
-    # vectors, and HNSW construction is deferred until it is explicitly safe.
-    configuration = {"hnsw": {"space": "cosine", "batch_size": 100_000, "sync_threshold": 100_000}}
+    configuration = {"hnsw": {"space": "cosine", **HNSW_BATCHING}}
     collection = client.get_or_create_collection(COLLECTION_NAME, configuration=configuration, metadata=_collection_metadata())
-    collection.modify(configuration={"hnsw": {"batch_size": 100_000, "sync_threshold": 100_000}})
+    _ensure_hnsw_batching(collection)
     metadata = collection.metadata or {}
     for key, expected in _collection_metadata().items():
         if metadata.get(key) != expected:

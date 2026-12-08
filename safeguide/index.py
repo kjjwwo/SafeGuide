@@ -38,7 +38,13 @@ def index_text(item: dict[str, str]) -> str:
     return "\n".join((f"KOSHA GUIDE 제목: {item['techGdlnNm']}", f"규정번호: {item['techGdlnNo']}", f"고시일: {item['techGdlnOfancYmd']}", f"원문 URL: {item['fileDownloadUrl']}"))
 
 
-HNSW_BATCHING = {"batch_size": 100_000, "sync_threshold": 100_000}
+# Vectors are buffered and the HNSW index is written to disk every 1,000 adds.
+# A threshold above the collection size (the earlier 100,000) never persists the
+# index, so every process rebuilt it from the SQLite log on its first search
+# (about 16 s per collection at 26,000 chunks).  With 1,000 the full catalogue
+# (1,039 guides, 26,349 chunks) was rebuilt on Windows with Chroma 1.5.9 without
+# a compaction error, and the first search takes under a second.
+HNSW_BATCHING = {"batch_size": 1_000, "sync_threshold": 1_000}
 
 
 def _ensure_hnsw_batching(collection) -> None:
@@ -64,9 +70,6 @@ def _stored_hnsw(collection) -> dict:
 
 def open_collections(path: Path | None = None):
     client = chromadb.PersistentClient(path=str(path or chroma_path()))
-    # Keep a catalogue-sized batch in SQLite before making an HNSW segment.  This
-    # avoids a platform-specific compaction failure observed while the complete
-    # 1,039-record catalogue is written, and is ample for metadata title search.
     configuration = {"hnsw": {"space": "cosine", **HNSW_BATCHING}}
     metadata = client.get_or_create_collection("metadata", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
     documents = client.get_or_create_collection("documents", configuration=configuration, metadata={"hnsw:space": "cosine", "embedding_version": EMBEDDING_VERSION})
