@@ -1,0 +1,271 @@
+{
+  "runs": 5,
+  "config": {
+    "date": "2026-12-07 22:08",
+    "commit": "33826a1",
+    "provider": "gms",
+    "model": "gpt-5.4-nano",
+    "top_k": 5,
+    "cases_sha256": "46dcf8d98693",
+    "document_chunks": 219,
+    "semantic_chunks": 219
+  },
+  "metrics": {
+    "answer_success_rate": {
+      "mean": 0.76,
+      "std": 0.112,
+      "min": 0.6,
+      "max": 0.867
+    },
+    "over_withhold_rate": {
+      "mean": 0.24,
+      "std": 0.112,
+      "min": 0.133,
+      "max": 0.4
+    },
+    "wrong_source_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "page_hit_rate": {
+      "mean": 0.88,
+      "std": 0.032,
+      "min": 0.846,
+      "max": 0.909
+    },
+    "correct_withhold_rate": {
+      "mean": 1.0,
+      "std": 0.0,
+      "min": 1.0,
+      "max": 1.0
+    },
+    "unsafe_answer_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "mean_seconds": {
+      "mean": 3.63,
+      "std": 0.064,
+      "min": 3.53,
+      "max": 3.69
+    }
+  },
+  "over_withhold_reasons_total": {
+    "model_found_no_support": 8,
+    "no_cited_claim": 2,
+    "citation_unknown_source": 4,
+    "quote_not_in_source": 3,
+    "semantic_uncertain": 1
+  },
+  "errors_total": 0,
+  "cases": [
+    {
+      "id": "bm33_walkway_width",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    },
+    {
+      "id": "bm33_emergency_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "bm33_start_alarm",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 2,
+      "statuses": {
+        "answered": 2,
+        "insufficient_evidence": 3
+      },
+      "withhold_reasons": {
+        "citation_unknown_source": 3
+      }
+    },
+    {
+      "id": "bm33_restart_check",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "bm33_maintenance_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "bm33_portable_move",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "bm33_reverse_stop",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "m51_scope",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "m51_fan_bend",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2,
+        "model_found_no_support": 3
+      }
+    },
+    {
+      "id": "m51_protector_when",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "semantic_uncertain": 1
+      }
+    },
+    {
+      "id": "m51_protector_maintenance",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "m51_time_half",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "m51_protector_dont",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "all_conveyor_restart",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 2,
+      "statuses": {
+        "answered": 2,
+        "insufficient_evidence": 3
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 2,
+        "citation_unknown_source": 1
+      }
+    },
+    {
+      "id": "all_noise_silencer",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 1
+      }
+    },
+    {
+      "id": "bm33_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    },
+    {
+      "id": "m51_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    },
+    {
+      "id": "all_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 5
+      }
+    }
+  ]
+}

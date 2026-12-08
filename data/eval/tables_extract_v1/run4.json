@@ -1,0 +1,102 @@
+{
+  "total": 6,
+  "evaluated": 6,
+  "passed": 5,
+  "errors": 0,
+  "answer_cases": 6,
+  "answer_success_rate": 0.833,
+  "over_withhold_rate": 0.167,
+  "wrong_source_rate": 0.0,
+  "page_hit_rate": 0.4,
+  "withhold_cases": 0,
+  "correct_withhold_rate": null,
+  "unsafe_answer_rate": null,
+  "mean_seconds": 5.32,
+  "answered_cases": 5,
+  "over_withhold_reasons": {
+    "model_found_no_support": 1
+  },
+  "results": [
+    {
+      "id": "tbl_c49_class3",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        8
+      ],
+      "page_hit": false,
+      "seconds": 5.1
+    },
+    {
+      "id": "tbl_c49_rope12",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "C-49-2012"
+      ],
+      "cited_pages": [
+        14
+      ],
+      "page_hit": true,
+      "seconds": 5.2
+    },
+    {
+      "id": "tbl_h160_ep2",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "H-160-2014"
+      ],
+      "cited_pages": [
+        7
+      ],
+      "page_hit": false,
+      "seconds": 5.75
+    },
+    {
+      "id": "tbl_h42_width",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 3.12,
+      "withhold_reason": "model_found_no_support"
+    },
+    {
+      "id": "tbl_a1_standard",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-1-2018"
+      ],
+      "cited_pages": [
+        10
+      ],
+      "page_hit": true,
+      "seconds": 6.32
+    },
+    {
+      "id": "tbl_a10_cesium",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "A-10-2018"
+      ],
+      "cited_pages": [
+        11
+      ],
+      "page_hit": false,
+      "seconds": 6.41
+    }
+  ]
+}

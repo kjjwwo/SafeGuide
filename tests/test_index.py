@@ -1,6 +1,6 @@
 ﻿import json
 
-from safeguide.index import embedding, index_metadata, open_collections, search_metadata
+from safeguide.index import HNSW_BATCHING, embedding, index_metadata, open_collections, search_metadata
 from safeguide.metadata import save_metadata
 
 
@@ -60,4 +60,4 @@ def test_older_collection_gets_hnsw_batching(tmp_path):
     open_collections(db)
     reopened = chromadb.PersistentClient(path=str(db)).get_collection("metadata")
     hnsw = reopened.schema.serialize_to_json()["keys"]["#embedding"]["float_list"]["vector_index"]["config"]["hnsw"]
-    assert (hnsw["batch_size"], hnsw["sync_threshold"]) == (100_000, 100_000)
+    assert (hnsw["batch_size"], hnsw["sync_threshold"]) == (HNSW_BATCHING["batch_size"], HNSW_BATCHING["sync_threshold"])

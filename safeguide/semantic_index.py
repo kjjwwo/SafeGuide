@@ -18,7 +18,7 @@ from typing import Callable
 import chromadb
 import requests
 
-from .index import chroma_path, open_collections
+from .index import HNSW_BATCHING, _ensure_hnsw_batching, chroma_path, open_collections
 from .llm import embedding_endpoint
 
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -44,12 +44,9 @@ def _collection_metadata() -> dict[str, str | int]:
 
 def open_semantic_collection(path: Path | None = None):
     client = chromadb.PersistentClient(path=str(path or chroma_path()))
-    # Keep new vectors in SQLite's pending batch during a catalogue rebuild.
-    # This avoids the v1 HNSW compaction failure; Chroma can still query these
-    # vectors, and HNSW construction is deferred until it is explicitly safe.
-    configuration = {"hnsw": {"space": "cosine", "batch_size": 100_000, "sync_threshold": 100_000}}
+    configuration = {"hnsw": {"space": "cosine", **HNSW_BATCHING}}
     collection = client.get_or_create_collection(COLLECTION_NAME, configuration=configuration, metadata=_collection_metadata())
-    collection.modify(configuration={"hnsw": {"batch_size": 100_000, "sync_threshold": 100_000}})
+    _ensure_hnsw_batching(collection)
     metadata = collection.metadata or {}
     for key, expected in _collection_metadata().items():
         if metadata.get(key) != expected:
@@ -62,6 +59,22 @@ def semantic_index_coverage(chroma_dir: Path | None = None) -> tuple[int, int]:
     _, documents = open_collections(chroma_dir)
     semantic = open_semantic_collection(chroma_dir)
     return semantic.count(), documents.count()
+
+
+MAX_EMBEDDING_TOKENS = 8_000  # text-embedding-3-small accepts 8,191 tokens
+
+
+def embedding_input(text: str) -> str:
+    """Cut a chunk to the model's token limit; the stored document stays whole.
+
+    Only one table chunk (M-1-2013 p.12, 11,806 tokens) exceeded the limit, so
+    its vector covers the first 8,000 tokens and its full text is still quoted.
+    """
+    import tiktoken  # installed with langchain-openai
+
+    encoding = tiktoken.get_encoding("cl100k_base")
+    tokens = encoding.encode(text)
+    return text if len(tokens) <= MAX_EMBEDDING_TOKENS else encoding.decode(tokens[:MAX_EMBEDDING_TOKENS])
 
 
 def embed_texts(texts: list[str], *, session: requests.Session | None = None, timeout: int = 60) -> list[list[float]]:
@@ -207,7 +220,7 @@ def index_semantic_chunks(
         pending = pending_chunks[offset : offset + batch_size]
         started = time.monotonic()
         try:
-            vectors = make_embeddings([source["text"] for source, _, _ in pending])
+            vectors = make_embeddings([embedding_input(source["text"]) for source, _, _ in pending])
             elapsed_ms = round((time.monotonic() - started) * 1000)
             metrics["embedding_requests"] = int(metrics.get("embedding_requests", 0)) + 1
             metrics["embedding_chunks"] = int(metrics.get("embedding_chunks", 0)) + len(pending)

@@ -1,5 +1,0 @@
-nodes: __end__, __start__, generate, retrieve
-edges:
-  __start__ -> retrieve
-  retrieve -> generate
-  generate -> __end__

@@ -5,7 +5,8 @@ import pytest
 
 from safeguide import llm
 
-KEYS = ["LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GMS_KEY", "EMBEDDING_PROVIDER"]
+KEYS = ["LLM_PROVIDER", "LLM_MODEL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GMS_KEY", "GMS_BASE_URL", "EMBEDDING_PROVIDER"]
+GMS_URL = "https://gms.example.invalid/v1/"
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +19,7 @@ def clean_env(monkeypatch):
 def test_auto_selects_first_configured_key(clean_env):
     assert llm.chat_provider() == "gms" and not llm.has_chat_key()
     clean_env.setenv("GMS_KEY", "placeholder-gms")
+    clean_env.setenv("GMS_BASE_URL", GMS_URL)
     assert llm.chat_provider() == "gms" and llm.has_chat_key()
     clean_env.setenv("ANTHROPIC_API_KEY", "placeholder-anthropic")
     assert llm.chat_provider() == "anthropic"
@@ -41,9 +43,25 @@ def test_openai_and_gms_models_use_their_base_urls(clean_env):
     assert "api.openai.com" in str(model.openai_api_base) and "gms" not in str(model.openai_api_base)
     clean_env.setenv("LLM_PROVIDER", "gms")
     clean_env.setenv("GMS_KEY", "placeholder-gms")
+    clean_env.setenv("GMS_BASE_URL", GMS_URL)
     clean_env.setenv("LLM_MODEL", "gpt-custom")
     model = llm.chat_model()
-    assert "gms.ssafy.io" in str(model.openai_api_base) and model.model_name == "gpt-custom"
+    assert str(model.openai_api_base).rstrip("/") == GMS_URL.rstrip("/") and model.model_name == "gpt-custom"
+
+
+def test_gms_address_is_configuration_not_code(clean_env):
+    import inspect
+
+    assert "gms." not in inspect.getsource(llm)
+    clean_env.setenv("LLM_PROVIDER", "gms")
+    clean_env.setenv("GMS_KEY", "placeholder-gms")
+    assert not llm.has_chat_key() and llm.chat_key_name() == "GMS_BASE_URL"
+    with pytest.raises(ValueError, match="GMS_BASE_URL"):
+        llm.chat_model()
+    clean_env.setenv("GMS_BASE_URL", "http://insecure.example.invalid/v1")
+    assert not llm.has_chat_key()
+    clean_env.setenv("GMS_BASE_URL", "https://gms.example.invalid/v1")
+    assert llm.has_chat_key() and llm.embedding_endpoint()[0] == GMS_URL + "embeddings"
 
 
 def test_embeddings_never_use_anthropic(clean_env):
@@ -51,7 +69,8 @@ def test_embeddings_never_use_anthropic(clean_env):
     with pytest.raises(ValueError):
         llm.embedding_endpoint()
     clean_env.setenv("GMS_KEY", "placeholder-gms")
-    assert "gms.ssafy.io" in llm.embedding_endpoint()[0]
+    clean_env.setenv("GMS_BASE_URL", GMS_URL)
+    assert llm.embedding_endpoint()[0] == GMS_URL + "embeddings"
     clean_env.setenv("OPENAI_API_KEY", "placeholder-openai")
     assert llm.embedding_endpoint()[0] == "https://api.openai.com/v1/embeddings"
 

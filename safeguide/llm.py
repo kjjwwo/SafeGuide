@@ -1,4 +1,4 @@
-"""LLM provider selection: SSAFY GMS, OpenAI (ChatGPT) or Anthropic (Claude).
+"""LLM provider selection: OpenAI (ChatGPT), Anthropic (Claude) or GMS (an OpenAI-compatible gateway).
 
 Environment variables (read from the process or the local ``.env``):
 
@@ -7,7 +7,9 @@ Environment variables (read from the process or the local ``.env``):
 * ``LLM_MODEL``         optional chat model override for the active provider.
 * ``OPENAI_API_KEY``    OpenAI key (chat + embeddings).
 * ``ANTHROPIC_API_KEY`` Anthropic key (chat only; Anthropic has no embeddings API).
-* ``GMS_KEY``           SSAFY GMS key (chat + embeddings, OpenAI compatible).
+* ``GMS_KEY``           GMS gateway key (chat + embeddings, OpenAI compatible).
+* ``GMS_BASE_URL``      GMS gateway base URL; required with ``GMS_KEY``.  It is
+  configuration, not code, so the address is never committed.
 * ``EMBEDDING_PROVIDER`` ``openai`` | ``gms``.  When unset, OpenAI is used if
   OPENAI_API_KEY is set, otherwise GMS.
 
@@ -20,7 +22,6 @@ import base64
 import os
 from dataclasses import dataclass
 
-GMS_BASE_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/"
 OPENAI_BASE_URL = "https://api.openai.com/v1/"
 
 DEFAULT_MODELS = {
@@ -29,12 +30,33 @@ DEFAULT_MODELS = {
     "anthropic": "claude-opus-5-5",
 }
 KEY_NAMES = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "gms": "GMS_KEY"}
-EMBEDDING_URLS = {"openai": OPENAI_BASE_URL + "embeddings", "gms": GMS_BASE_URL + "embeddings"}
+EMBEDDING_PROVIDERS = ("openai", "gms")
 
 
 def _key(name: str) -> str:
     value = os.getenv(name, "").strip()
     return "" if not value or value.startswith("replace_") else value
+
+
+def _gms_base_url() -> str:
+    value = os.getenv("GMS_BASE_URL", "").strip()
+    if not value.startswith("https://"):
+        return ""
+    return value if value.endswith("/") else value + "/"
+
+
+def _base_url(provider: str) -> str:
+    """OpenAI-compatible base URL; empty when the GMS address is not configured."""
+    return _gms_base_url() if provider == "gms" else OPENAI_BASE_URL
+
+
+def _missing(provider: str) -> str | None:
+    """Name of the first required setting that is missing for ``provider``."""
+    if not _key(KEY_NAMES[provider]):
+        return KEY_NAMES[provider]
+    if provider == "gms" and not _gms_base_url():
+        return "GMS_BASE_URL"
+    return None
 
 
 def chat_provider() -> str:
@@ -54,15 +76,17 @@ def chat_provider() -> str:
 
 
 def chat_key_name() -> str:
+    """The setting to ask for: the missing key, the GMS address, or the provider."""
     try:
-        return KEY_NAMES[chat_provider()]
+        provider = chat_provider()
     except ValueError:
         return "LLM_PROVIDER"
+    return _missing(provider) or KEY_NAMES[provider]
 
 
 def has_chat_key() -> bool:
     try:
-        return bool(_key(KEY_NAMES[chat_provider()]))
+        return _missing(chat_provider()) is None
     except ValueError:
         return False
 
@@ -70,7 +94,7 @@ def has_chat_key() -> bool:
 def embedding_provider() -> str:
     explicit = os.getenv("EMBEDDING_PROVIDER", "").strip().lower()
     if explicit:
-        if explicit not in EMBEDDING_URLS:
+        if explicit not in EMBEDDING_PROVIDERS:
             raise ValueError("EMBEDDING_PROVIDER must be openai or gms")
         return explicit
     return "openai" if _key("OPENAI_API_KEY") else "gms"
@@ -79,25 +103,25 @@ def embedding_provider() -> str:
 def embedding_endpoint() -> tuple[str, str]:
     """Return (url, key) for the OpenAI-compatible embeddings endpoint."""
     provider = embedding_provider()
-    key = _key(KEY_NAMES[provider])
-    if not key:
-        raise ValueError(f"{KEY_NAMES[provider]} is required for embeddings")
-    return EMBEDDING_URLS[provider], key
+    missing = _missing(provider)
+    if missing:
+        raise ValueError(f"{missing} is required for embeddings")
+    return _base_url(provider) + "embeddings", _key(KEY_NAMES[provider])
 
 
 def chat_model():
     """Return an object with ``invoke(messages) -> response.content`` for the active provider."""
     provider = chat_provider()
+    missing = _missing(provider)
+    if missing:
+        raise ValueError(f"{missing} is required")
     key = _key(KEY_NAMES[provider])
-    if not key:
-        raise ValueError(f"{KEY_NAMES[provider]} is required")
     model = os.getenv("LLM_MODEL", "").strip() or DEFAULT_MODELS[provider]
     if provider == "anthropic":
         return ClaudeChat(model=model, api_key=key)
     from langchain_openai import ChatOpenAI
 
-    base_url = GMS_BASE_URL if provider == "gms" else OPENAI_BASE_URL
-    return ChatOpenAI(model=model, api_key=key, base_url=base_url, timeout=30, max_retries=1)
+    return ChatOpenAI(model=model, api_key=key, base_url=_base_url(provider), timeout=30, max_retries=1)
 
 
 @dataclass

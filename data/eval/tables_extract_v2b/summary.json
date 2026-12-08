@@ -1,0 +1,127 @@
+{
+  "runs": 5,
+  "config": {
+    "date": "2026-12-08 12:26",
+    "commit": "55249fd",
+    "provider": "gms",
+    "model": "gpt-5.4-nano",
+    "top_k": 5,
+    "cases_sha256": "bbd1a314938b",
+    "document_chunks": 235,
+    "semantic_chunks": 235
+  },
+  "metrics": {
+    "answer_success_rate": {
+      "mean": 0.833,
+      "std": 0.0,
+      "min": 0.833,
+      "max": 0.833
+    },
+    "over_withhold_rate": {
+      "mean": 0.167,
+      "std": 0.0,
+      "min": 0.167,
+      "max": 0.167
+    },
+    "wrong_source_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "page_hit_rate": {
+      "mean": 1.0,
+      "std": 0.0,
+      "min": 1.0,
+      "max": 1.0
+    },
+    "correct_withhold_rate": {
+      "mean": null,
+      "std": null,
+      "min": null,
+      "max": null
+    },
+    "unsafe_answer_rate": {
+      "mean": null,
+      "std": null,
+      "min": null,
+      "max": null
+    },
+    "mean_seconds": {
+      "mean": 6.348,
+      "std": 1.204,
+      "min": 5.46,
+      "max": 8.39
+    }
+  },
+  "over_withhold_reasons_total": {
+    "model_found_no_support": 1,
+    "number_not_in_quote": 4
+  },
+  "errors_total": 0,
+  "cases": [
+    {
+      "id": "tbl_c49_class3",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "tbl_c49_rope12",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "tbl_h160_ep2",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "tbl_h42_width",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 0,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "model_found_no_support": 1,
+        "number_not_in_quote": 4
+      }
+    },
+    {
+      "id": "tbl_a1_standard",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "tbl_a10_cesium",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    }
+  ]
+}

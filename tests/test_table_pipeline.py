@@ -130,3 +130,9 @@ def test_cached_kosha_pdf_page_can_be_rendered_with_existing_review_record():
         page = document[table["page"] - 1]
         assert page.get_text("text").strip()
         assert page.get_pixmap(matrix=pymupdf.Matrix(1, 1)).tobytes("png").startswith(b"\x89PNG")
+
+
+def test_review_markdown_is_a_valid_markdown_table():
+    from safeguide.table_pipeline import _markdown_table
+
+    assert _markdown_table([["name", "value"], ["a|b", "1\n2"]]) == ["| name | value |", "|---|---|", "| a\|b | 1 2 |"]

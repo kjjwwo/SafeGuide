@@ -1,4 +1,4 @@
-"""F2011: conservative natural-language filtering of known guide metadata."""
+"""Conservative natural-language filtering of known guide metadata."""
 
 from __future__ import annotations
 

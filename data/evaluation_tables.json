@@ -1,0 +1,134 @@
+[
+  {
+    "id": "tbl_c49_class3",
+    "question": "안전대 3종은 어떤 사용구분에 쓰이나요?",
+    "expectation": "answer",
+    "guide_no": "C-49-2012",
+    "expected_guide_nos": [
+      "C-49-2012"
+    ],
+    "expected_pages": [
+      5
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "C-49-2012",
+        "page": 5,
+        "quote": "3종 1개걸이 U자걸이 공용"
+      }
+    ]
+  },
+  {
+    "id": "tbl_c49_rope12",
+    "question": "지름 12mm 나일론 로우프의 인장강도는 몇 톤인가요?",
+    "expectation": "answer",
+    "guide_no": "C-49-2012",
+    "expected_guide_nos": [
+      "C-49-2012"
+    ],
+    "expected_pages": [
+      14
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "C-49-2012",
+        "page": 14,
+        "quote": "지름 (㎜): 10 11 12 14 16 · 인 장 강 도(ton) 나일론 로우프: 1.85 2.21 2.80 3.73 4.78"
+      }
+    ]
+  },
+  {
+    "id": "tbl_h160_ep2",
+    "question": "귀마개 2종(EP-2)은 어떤 차음 성능을 가지나요?",
+    "expectation": "answer",
+    "guide_no": "H-160-2014",
+    "expected_guide_nos": [
+      "H-160-2014"
+    ],
+    "expected_pages": [
+      5
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "H-160-2014",
+        "page": 5,
+        "quote": "주로 고음을 차음하고 저음(회화음영역)은 차음하지 않는 것"
+      }
+    ]
+  },
+  {
+    "id": "tbl_h42_width",
+    "question": "손 너비가 190mm이면 EU 기준 보호용 장갑 사이즈는 무엇인가요?",
+    "expectation": "answer",
+    "guide_no": "H-42-2021",
+    "expected_guide_nos": [
+      "H-42-2021"
+    ],
+    "expected_pages": [
+      9
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "H-42-2021",
+        "page": 9,
+        "quote": "178-203 mm EU-7 7-8 inches S"
+      }
+    ]
+  },
+  {
+    "id": "tbl_a1_standard",
+    "question": "구리 분석용 표준용액(1000 µg/mL)을 직접 만들 때는 어떻게 조제하나요?",
+    "expectation": "answer",
+    "guide_no": "A-1-2018",
+    "expected_guide_nos": [
+      "A-1-2018"
+    ],
+    "expected_pages": [
+      10
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "A-1-2018",
+        "page": 10,
+        "quote": "구리 1 g을 소량의 질산과 염산 혼합액에 첨가하고, 증류수를 가해 1L로 희석시킴"
+      }
+    ]
+  },
+  {
+    "id": "tbl_a10_cesium",
+    "question": "알루미늄 분석에 쓰는 세슘 용액은 어떻게 만드나요?",
+    "expectation": "answer",
+    "guide_no": "A-10-2018",
+    "expected_guide_nos": [
+      "A-10-2018"
+    ],
+    "expected_pages": [
+      10
+    ],
+    "tags": [
+      "table"
+    ],
+    "evidence": [
+      {
+        "guide_no": "A-10-2018",
+        "page": 10,
+        "quote": "100 mL 탈이온수에 CsNO₃ 73.40 g을 녹인 후, 탈이온수를 이용하여 1 L로 희석한다"
+      }
+    ]
+  }
+]

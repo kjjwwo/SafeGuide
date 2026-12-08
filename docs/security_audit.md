@@ -1,45 +1,53 @@
-# API 키 및 오류 화면 점검
+# 보안 점검 기록
 
-## 2026-12-06 재점검
+비밀값의 실제 값은 이 문서에 기록하지 않습니다. 정규식 기반 검사이므로 모든 형태의 비밀값이 없다는 것을 보장하지는 않습니다.
 
-- Git 저장소를 만들면서 `.gitignore` 첫 줄에 UTF-8 BOM이 붙어 `.env` 제외 규칙이 동작하지 않을 수 있는 문제를 발견해 다시 작성했습니다. `git check-ignore`로 `.env`, `data/pdfs/`, `data/chroma_catalogue/`, 진행 기록 파일이 제외되는 것을 확인했습니다.
-- 키 검색 대상에 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`를 추가했습니다. 첫 커밋 전에 `scripts/audit_secrets.py`를 실행한 결과 의심 문자열은 0건이었습니다. 커밋 대상 파일에서 `sk-` 형식 키도 발견되지 않았습니다.
-- 제출 ZIP 생성 도구(`package_submission.py`)와 이전 `MANIFEST.sha256`은 Git 저장소로 대체되어 삭제했습니다. 아래 "제출물" 절은 2026-10-23 기록입니다.
+## 요약 (2026-12-07)
 
-## 2026-10-23 점검 기록
+| 항목 | 결과 |
+|---|---|
+| API 키·토큰 | 작업 폴더와 커밋 이력에서 검출 0건. `.env`는 커밋된 적 없음 |
+| 외부 게이트웨이 주소 | 코드에서 제거하고 환경변수 `GMS_BASE_URL`로 이동. `https://`만 허용 |
+| `.env` 관리 | `.env`, `.env.*` 무시, `.env.example`만 추적 (모든 값 비어 있음) |
+| 로컬 산출물 | PDF(`data/pdfs/`), Chroma 색인(`data/chroma*/`), 진행 기록(`data/*_progress.json`), 평가 진단 기록(`data/eval/*/diagnostics/`) 무시 |
+| 대용량 파일 | 이력 전체에 500KB를 넘는 파일 없음 |
+| 화면 오류 노출 | 8개 화면 경로 오류 주입 테스트 통과, `showErrorDetails = false` |
+| 테스트 격리 | 가짜 키, 예약 도메인(`.invalid`) 주소, 임시 Chroma 경로 사용. 실제 API를 호출하지 않음 |
 
-점검일: 2026-10-23. 현재 작업 폴더 기준이며 Git 이력 감사는 포함하지 않습니다. 테스트 환경은 로컬 Python 3.13.13입니다(프로젝트 권장 버전은 3.11).
+## 키·비밀값 검사
 
-## 키 문자열 검색
+| 검사 | 방법 | 결과 |
+|---|---|---|
+| 작업 폴더 | `python scripts/audit_secrets.py`. 공급자 키 형식, 긴 키 리터럴 할당, 개인키 헤더, 로컬 `.env` 값과 정확히 같은 문자열 | 0건 |
+| CI | 위 스크립트를 GitHub Actions(Ubuntu, Python 3.13)에서 실행 | 통과 |
+| 커밋 이력 | 추가된 줄에서 `sk-…`, `AIza…`, 개인키 헤더 검색. `.env`, `*secret*`, `*.pem`, `*.key` 파일 추가 이력 확인 | 0건 (탐지 정규식 정의만 일치) |
+| 테스트용 값 | `tests/conftest.py`의 `test-dummy-*`, `tests/test_llm.py`의 `placeholder-*` | 실제 키 아님 |
 
-`python scripts/audit_secrets.py`로 숨김 파일, 소스, 문서, 로컬 데이터 및 존재하는 ZIP의 내부 파일을 검색합니다. 파일 종류와 관계없이 바이트를 검색하며, 이미지의 글자 인식이나 PDF 내부 압축 스트림의 텍스트 추출은 수행하지 않습니다.
+이미지 안의 글자와 PDF 내부 압축 스트림은 검사하지 않습니다.
 
-- `.env`와 `.env.*`는 내용 검색에서 제외합니다. 가상환경, `.git`, Python/pytest 캐시 디렉터리도 제외합니다.
-- 로컬 `.env`의 GMS/KOSHA 키가 설정되어 있으면 해당 값의 복사본도 검색하되 값은 출력하지 않습니다. 이번 환경에서는 두 키 값이 비어 있어 실제 값 대조는 수행하지 않았습니다.
-- 총 94개 파일에서 공급자 키 형식, 긴 키 리터럴 할당, 개인키 헤더를 검색한 결과 의심 문자열은 발견되지 않았습니다. 모든 형태의 임의 키 부재를 보장하는 검사는 아닙니다.
-- `.gitignore`에 `.env`, `.env.*` 제외 설정이 있습니다. 이 폴더에는 `.git`이 없어 과거 커밋이나 추적 여부는 확인하지 못했습니다.
+## 오류 화면 비노출
 
-## 제출물
+`tests/test_security_ui.py`는 Streamlit AppTest로 8개 경로(메타데이터 로딩, 원문 준비, 선택 지침 답변, 전체 지침 답변, 점검 초안, PDF 미리보기, 문서 추천, 조건 탐색)에 가짜 키·프롬프트 표식·traceback 문구가 담긴 `ValueError`와 `RuntimeError`를 주입합니다. 모든 경로에서 미처리 예외 없이 일반 안내만 표시되고 주입한 문자열은 화면에 나오지 않습니다.
 
-`package_submission.py`는 명시한 파일과 패턴만 포함하며 `.env`를 포함하지 않습니다. 오류 상세 표시 억제 설정인 `.streamlit/config.toml`도 포함하도록 수정했습니다.
+- 문서 추천과 조건 탐색은 과거 `str(error)`를 화면에 표시해 일반 안내로 바꿨습니다.
+- 예상하지 못한 오류의 상세정보는 `.streamlit/config.toml`의 `showErrorDetails = false`로 숨깁니다.
+- 보류 사유는 정해진 코드(`quote_not_in_source` 등)만 쓰므로 모델 응답이나 요청 내용이 화면과 평가 리포트에 들어가지 않습니다.
+- 평가의 진단 기록(모델 원문 응답 포함)은 `--repeat` 실행 때만 만들어지고 Git에서 제외됩니다.
 
-현재 ZIP은 없습니다. 필수 파일 `AI코어프로젝트_2회차_요구사항정의서.pdf`가 없어 완성 제출 ZIP 생성과 내부 점검은 미실시입니다. 최종 ZIP 생성 후 같은 검색 명령을 다시 실행해야 합니다. 기존 `MANIFEST.sha256`는 수정 후 파일의 검증 근거로 사용하지 않습니다. 패키징할 때 새 manifest가 ZIP 내부에 생성됩니다.
+AppTest는 렌더링된 화면 요소를 검사하며 실제 브라우저 화면을 캡처하지는 않습니다.
 
-## 오류 상황 검증
+## 데이터 이용 조건
 
-`tests/test_security_ui.py`는 실제 GMS 호출 없이 Streamlit AppTest로 화면 요소를 검사합니다. 실제 키 대신 더미 환경변수를 사용하고, 가짜 키·프롬프트 전문 표식·traceback 문구를 담은 `ValueError`와 `RuntimeError`를 주입합니다. 메타데이터 로딩, 원문 준비, 선택 지침 답변, 전체 지침 답변, 점검 초안, PDF 미리보기, 문서 추천, 조건 탐색의 8개 경로를 대상으로 합니다.
+| 데이터 | 저장소 포함 | 상태 |
+|---|---|---|
+| KOSHA GUIDE API 메타데이터 (`data/metadata.json`: 번호·제목·고시일·URL) | 포함 | 공공데이터포털 이용 조건을 따름 |
+| KOSHA GUIDE PDF 원문 | 미포함 | 재배포 조건 미확인 |
+| PDF에서 만든 색인 (Chroma) | 미포함 | 원문 텍스트를 담으므로 PDF와 같은 기준 |
+| 평가 세트 (`data/evaluation_cases.json`, `data/evaluation_holdout.json`) | 포함 | 정답 확인용 짧은 원문 인용 포함, 출처(지침 번호·쪽) 표기 |
 
-문서 추천과 조건 탐색은 기존에 `str(error)`를 화면에 표시하고 있어 일반 오류 안내로 수정했습니다. 예상하지 못한 미처리 오류의 상세정보를 숨기도록 Streamlit의 `client.showErrorDetails = false`도 추가했습니다. 소스의 시스템 프롬프트를 직접 출력하는 화면 코드는 발견되지 않았습니다.
-
-실행 결과: **16 passed in 53.27s**. 8개 경로 × 오류 2종 모두 미처리 예외 없이 일반 안내를 표시했으며, 렌더링된 화면 요소에서 가짜 키·프롬프트·traceback 표식 및 더미 인증값이 발견되지 않았습니다. 검색 스크립트의 자체 점검에서도 로컬 `.env` 제외, 복사된 키 탐지, ZIP 내부 `.env` 탐지를 확인했습니다.
-
-관련 추천·조건 탐색 단위 테스트도 **5 passed in 0.15s**로 통과했습니다. 합계 21개 테스트를 실행했습니다.
-
-실행 명령:
+## 실행 명령
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider -q tests/test_security_ui.py
-python scripts/audit_secrets.py
+.\.venv\Scripts\python.exe scripts/audit_secrets.py
+.\.venv\Scripts\python.exe -B -X utf8 -m pytest -p no:cacheprovider -q tests/test_security_ui.py
 ```
-
-AppTest는 렌더링되는 화면 요소를 검사하며 실제 브라우저 스크린샷은 생성하지 않습니다. 모델이 정상 응답에 프롬프트를 재현하는 경우까지 검증한 것은 아닙니다. 최종 제출 시 브라우저 오류 화면 캡처와 ZIP 내부 검사 결과를 추가해야 합니다.

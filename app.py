@@ -1,6 +1,8 @@
-"""SafeGuide AI Streamlit MVP: F2009-F2012."""
+"""SafeGuide AI Streamlit app: guide discovery, grounded Q&A, source preview and checklist draft."""
 
 from __future__ import annotations
+
+import json
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -22,20 +24,67 @@ def load_guides() -> tuple[list[dict[str, str]], int, str]:
     return collect("auto")
 
 
-def open_citation_preview(guide_no: str, page: int) -> None:
-    """Open a citation source before the PDF page widget is rendered."""
-    if st.session_state.get("selected_guide_no") != guide_no:
-        switch_guide(st.session_state, guide_no)
-    st.session_state.guide_select = guide_no
-    st.session_state.selected_pdf_guide_no = guide_no
-    st.session_state.selected_pdf_page = page
+# One PDF preview is open at a time.  ``slot`` names where it is drawn: under
+# the citation, search result or guide header whose button opened it.  Opening
+# another slot closes the previous preview; pressing the same button closes it.
+def toggle_preview(slot: str, guide_no: str, page: int = 1) -> None:
+    current = st.session_state.get("preview")
+    if current and current["slot"] == slot:
+        st.session_state.preview = None
+        return
+    st.session_state.preview = {"slot": slot, "guide_no": guide_no, "page": page}
+    st.session_state.scroll_to = f"preview-{slot}"
 
 
-def toggle_selected_pdf_preview(guide_no: str) -> None:
-    """Reset the page whenever the selected-guide preview is toggled."""
-    preview_open = st.session_state.get("selected_pdf_guide_no") == guide_no
-    st.session_state.selected_pdf_guide_no = None if preview_open else guide_no
-    st.session_state.selected_pdf_page = 1
+def preview_is_open(slot: str) -> bool:
+    return (st.session_state.get("preview") or {}).get("slot") == slot
+
+
+def move_preview_page(step: int) -> None:
+    st.session_state.preview["page"] += step
+
+
+def preview_button(label: str, *, key: str, slot: str, guide_no: str, page: int = 1) -> None:
+    st.button("미리보기 닫기" if preview_is_open(slot) else label, key=key, on_click=toggle_preview, args=(slot, guide_no, page))
+
+
+def anchor(name: str) -> None:
+    # The margin keeps the target clear of Streamlit's fixed top bar.
+    st.html(f'<div id="{name}" style="scroll-margin-top: 4rem"></div>')
+
+
+def scroll_to_pending_anchor() -> None:
+    """Scroll to the anchor a click or a new answer asked for, once."""
+    target = st.session_state.pop("scroll_to", None)
+    if target:
+        scroll_now(target)
+
+
+def scroll_now(target: str) -> None:
+    # The nonce makes every request a new script, so the same target can be
+    # scrolled to again.  The element may render after this script, and
+    # Streamlit's chat layout pulls the view to the bottom while content is
+    # still growing, so the scroll is repeated for about 1.5 s.  The newest
+    # request wins, and the user's own wheel, touch or key input stops it.
+    st.session_state.scroll_nonce = st.session_state.get("scroll_nonce", 0) + 1
+    st.html(
+        f"""<script>
+(function () {{
+  const id = {st.session_state.scroll_nonce};
+  window.__safeguideScroll = id;
+  const stop = () => {{ if (window.__safeguideScroll === id) window.__safeguideScroll = null; }};
+  ["wheel", "touchstart", "keydown"].forEach((name) => window.addEventListener(name, stop, {{once: true, passive: true}}));
+  let found = 0;
+  (function go(tries) {{
+    if (window.__safeguideScroll !== id || tries > 60) return;
+    const el = document.getElementById({json.dumps(target)});
+    if (el) {{ el.scrollIntoView({{block: "start"}}); found += 1; }}
+    if (found < 10) setTimeout(() => go(tries + 1), 150);
+  }})(0);
+}})();
+</script>""",
+        unsafe_allow_javascript=True,
+    )
 
 
 def show_citations(citations: list[dict], *, key_prefix: str) -> None:
@@ -46,12 +95,17 @@ def show_citations(citations: list[dict], *, key_prefix: str) -> None:
         for citation in citations:
             st.write(f"[{citation['number']}] {citation['title']} · PDF {citation['page']}쪽")
             st.caption(f"KOSHA 원문 URL: {citation['url']}")
-            st.button(
+            preview_button(
                 "이 페이지 미리보기",
                 key=f"{key_prefix}_{citation['number']}",
-                on_click=open_citation_preview,
-                args=(citation["guide_no"], citation["page"]),
+                slot=f"{key_prefix}_{citation['number']}",
+                guide_no=citation["guide_no"],
+                page=citation["page"],
             )
+    # Drawn under the expander rather than inside it, so the page image is not
+    # squeezed into the citation list.
+    for citation in citations:
+        show_preview_slot(f"{key_prefix}_{citation['number']}")
 
 
 def show_search_summary(result: dict, *, top_k: int) -> None:
@@ -80,6 +134,7 @@ WITHHOLD_REASONS = {
     "unverified_guide_number": "검증되지 않은 지침 번호가 답변에 있었습니다.",
     "semantic_contradicted": "인용 문구가 주장과 반대되는 내용이었습니다.",
     "semantic_uncertain": "인용 문구가 주장을 직접 뒷받침하는지 확인되지 않았습니다.",
+    "claim_off_topic": "원문으로 확인된 문장이 질문에 대한 답이 아니었습니다.",
     "semantic_invalid": "근거 검증 응답을 해석하지 못했습니다.",
     "semantic_check_error": "근거 검증 모델 호출에 실패했습니다.",
     "semantic_index_unavailable": "의미 색인이 준비되지 않았습니다.",
@@ -101,23 +156,38 @@ def show_claim_evidence(claims: list[dict]) -> None:
             st.caption(f"[{evidence['number']}] PDF {evidence['page']}쪽 발췌: {evidence['quote']}")
 
 
+def show_preview_slot(slot: str) -> None:
+    """Draw the open preview here if this is the slot whose button opened it."""
+    if not preview_is_open(slot):
+        return
+    preview = st.session_state.preview
+    item = {item["techGdlnNo"]: item for item in load_guides()[0]}.get(preview["guide_no"])
+    if item is None:
+        st.error("미리보기할 지침 정보를 찾지 못했습니다.")
+        return
+    with st.container(border=True):
+        anchor(f"preview-{slot}")
+        show_pdf_preview(item, key_prefix=f"preview_{slot}")
+
+
 def show_pdf_preview(item: dict[str, str], *, key_prefix: str) -> None:
+    preview = st.session_state.preview
     try:
-        with st.spinner(f"{item['techGdlnNo']} 원문 PDF 파일을 찾고 미리보기 페이지를 만드는 중..."):
-            first_image, pdf_bytes, total_pages = load_pdf_preview(item)
-        page = st.number_input("PDF 페이지", min_value=1, max_value=total_pages, step=1, key=f"{key_prefix}_pdf_page")
-        if page == 1:
-            image = first_image
-        else:
-            with st.spinner(f"{item['techGdlnNo']} PDF {page}쪽을 렌더링하는 중..."):
-                image = load_pdf_preview(item, page)[0]
-        left, _ = st.columns([1, 1])
-        with left:
-            st.image(image, caption=f"{item['techGdlnNm']} · PDF {page}/{total_pages}쪽", width="stretch")
-        st.caption("미리보기 이미지는 원문 PDF 페이지를 그대로 렌더링한 것입니다. 표와 수치 확인은 이 이미지 또는 내려받은 원문을 기준으로 하세요.")
-        st.download_button("원문 PDF 다운로드", data=pdf_bytes, file_name=f"{item['techGdlnNo']}.pdf", mime="application/pdf", key=f"{key_prefix}_download")
+        with st.spinner(f"{item['techGdlnNo']} 원문 PDF {preview['page']}쪽을 렌더링하는 중..."):
+            image, pdf_bytes, total_pages = load_pdf_preview(item, max(1, preview["page"]))
     except Exception:
         st.error("원문 PDF를 가져오지 못했습니다. 네트워크 상태 또는 KOSHA 원문 주소를 확인해 주세요.")
+        return
+    page = preview["page"] = min(max(1, preview["page"]), total_pages)
+    left, _ = st.columns([1, 1])
+    with left:
+        st.image(image, caption=f"{item['techGdlnNm']} · PDF {page}/{total_pages}쪽", width="stretch")
+        previous, number, following = st.columns([1, 2, 1], vertical_alignment="center")
+        previous.button("\\<", key=f"{key_prefix}_prev", help="이전 페이지", disabled=page <= 1, on_click=move_preview_page, args=(-1,), width="stretch")
+        number.markdown(f"<div style='text-align:center'>{page} / {total_pages}</div>", unsafe_allow_html=True)
+        following.button("\\>", key=f"{key_prefix}_next", help="다음 페이지", disabled=page >= total_pages, on_click=move_preview_page, args=(1,), width="stretch")
+    st.caption("미리보기 이미지는 원문 PDF 페이지를 그대로 렌더링한 것입니다. 표와 수치 확인은 이 이미지 또는 내려받은 원문을 기준으로 하세요.")
+    st.download_button("원문 PDF 다운로드", data=pdf_bytes, file_name=f"{item['techGdlnNo']}.pdf", mime="application/pdf", key=f"{key_prefix}_download")
 
 
 def select_for_question(guide_no: str) -> None:
@@ -210,6 +280,8 @@ def main() -> None:
                 st.info("질문을 입력하면 여러 지침의 검증 가능한 PDF 발췌만 사용해 답변합니다.")
             for index, message in enumerate(messages):
                 with st.chat_message(message["role"]):
+                    if message["role"] == "assistant":
+                        anchor(f"answer-all-{index}")
                     st.markdown(message["content"])
                     if message["role"] == "assistant":
                         show_search_summary(message, top_k=message.get("top_k", top_k))
@@ -226,6 +298,8 @@ def main() -> None:
             if not has_chat_key():
                 result = {"answer": f"{chat_key_name()}가 설정되지 않아 전체 지침 답변을 생성할 수 없습니다.", "citations": [], "claims": [], "status": "error", "retrieved_count": 0, "usable_pdf_count": 0}
             else:
+                anchor("answer-pending")
+                scroll_now("answer-pending")
                 with st.status("전체 지침 PDF 근거를 검색하고 인용을 검증하는 중...", expanded=True) as progress:
                     try:
                         result = answer_all_guides(question, top_k=max(4, top_k))
@@ -234,21 +308,15 @@ def main() -> None:
                         result = {"answer": "전체 지침 검색 또는 근거 검증을 완료하지 못해 답변을 보류합니다.", "citations": [], "claims": [], "status": "error", "retrieved_count": 0, "usable_pdf_count": 0}
                         progress.update(label="전체 지침 처리 오류", state="error")
             messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "claims": result.get("claims", []), "status": result["status"], "withhold_reason": result.get("withhold_reason"), "dropped_uncited_claims": result.get("dropped_uncited_claims"), "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": max(4, top_k)})
+            st.session_state.scroll_to = f"answer-all-{len(messages) - 1}"
             st.rerun()
 
     elif section == "지침 질의응답":
         with st.container(border=True):
             st.subheader(item["techGdlnNm"])
             st.caption(f"지침 메타데이터 · 번호 {guide_no} · 고시일 {item['techGdlnOfancYmd']}")
-            preview_open = st.session_state.get("selected_pdf_guide_no") == guide_no
-            st.button(
-                "원문 미리보기 닫기" if preview_open else "지침 원문 보기",
-                key="preview_selected",
-                on_click=toggle_selected_pdf_preview,
-                args=(guide_no,),
-            )
-            if preview_open:
-                show_pdf_preview(item, key_prefix="selected")
+            preview_button("지침 원문 보기", key="preview_selected", slot=f"selected_{guide_no}", guide_no=guide_no)
+            show_preview_slot(f"selected_{guide_no}")
 
         st.subheader("지침에 질문하기")
         st.caption("선택한 지침의 원문에서 확인한 내용만 답변합니다. 일반 문단은 PDF 텍스트 발췌와 인용을 대조하지만, 표·수식·스캔본은 글자나 열 순서가 달라질 수 있어 정확한 값 답변을 보류합니다. 원문 보기는 PDF 페이지 이미지와 파일을 제공합니다.")
@@ -257,6 +325,8 @@ def main() -> None:
                 st.info("아래 입력창에 질문을 입력하면 대화가 여기에 표시됩니다.")
             for index, message in enumerate(st.session_state.messages):
                 with st.chat_message(message["role"]):
+                    if message["role"] == "assistant":
+                        anchor(f"answer-{guide_no}-{index}")
                     st.markdown(message["content"])
                     if message["role"] == "assistant":
                         show_search_summary(message, top_k=message.get("top_k", top_k))
@@ -274,15 +344,14 @@ def main() -> None:
                         if message.get("table_review_reason"):
                             st.caption(f"표 값 보류 사유: {message['table_review_reason']}")
                         if message.get("preview_page"):
-                            st.button(
-                                "표 원문 페이지 보기",
-                                key=f"table_preview_{index}",
-                                on_click=open_citation_preview,
-                                args=(guide_no, message["preview_page"]),
-                            )
+                            preview_button("표 원문 페이지 보기", key=f"table_preview_{index}", slot=f"table_{guide_no}_{index}", guide_no=guide_no, page=message["preview_page"])
+                            show_preview_slot(f"table_{guide_no}_{index}")
         st.subheader("근거 기반 점검 초안")
         st.caption("원문 PDF 발췌와 인용 검증을 통과한 구체적 항목만 표시합니다. KOSHA GUIDE는 기술 지침이며 법적 의무 자체가 아닙니다.")
         if st.button("선택 지침으로 점검 초안 만들기", key="make_checklist"):
+            anchor("checklist-pending")
+            scroll_now("checklist-pending")
+            st.session_state.scroll_to = "checklist-result"
             with st.status("원문 근거를 확인하는 중…", expanded=True) as progress:
                 try:
                     prepare_guide(item, on_progress=st.write)
@@ -298,17 +367,24 @@ def main() -> None:
                     st.session_state.checklist = {"answer": "원문을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", "citations": [], "status": "error"}
         checklist_result = st.session_state.get("checklist")
         if checklist_result:
+            anchor("checklist-result")
             if checklist_result["status"] == "answered":
                 with st.container(border=True):
                     st.markdown(checklist_result["answer"])
+                    if checklist_result.get("dropped_uncited_claims"):
+                        st.caption(f"원문 인용이나 의미를 확인하지 못한 항목 {checklist_result['dropped_uncited_claims']}개는 초안에서 제외했습니다.")
                     show_citations(checklist_result["citations"], key_prefix="checklist")
             else:
                 st.info("원문에서 검증 가능한 구체적 점검 행동을 충분히 찾지 못해 초안을 표시하지 않습니다.")
+                show_withhold_reason(checklist_result)
         question = st.chat_input("선택한 지침에 대해 질문하세요")
         if question:
             st.session_state.messages.append({"role": "user", "content": question})
+            anchor("answer-pending")
+            scroll_now("answer-pending")
             result = run_grounded_action(item, question=question, top_k=top_k)
             st.session_state.messages.append({"role": "assistant", "content": result["answer"], "citations": result["citations"], "status": result["status"], "withhold_reason": result.get("withhold_reason"), "dropped_uncited_claims": result.get("dropped_uncited_claims"), "claims": result.get("claims", []), "table_location": result.get("table_location"), "table_review_reason": result.get("table_review_reason"), "preview_page": result.get("preview_page"), "retrieved_count": result.get("retrieved_count"), "usable_pdf_count": result.get("usable_pdf_count"), "top_k": top_k})
+            st.session_state.scroll_to = f"answer-{guide_no}-{len(st.session_state.messages) - 1}"
             st.rerun()
 
     else:
@@ -341,17 +417,8 @@ def main() -> None:
                     st.caption(f"{candidate['techGdlnNo']} · {candidate['techGdlnOfancYmd']} · {suggestion['reason']}")
                     st.button("이 지침으로 질문하기", key=f"recommend_ask_{candidate['techGdlnNo']}", on_click=select_for_question, args=(candidate["techGdlnNo"],))
                     st.button("원문 내려받아 준비", key=f"recommend_cache_{candidate['techGdlnNo']}", on_click=cache_guide_for_later, args=(candidate,))
-                    if st.button("원문 미리보기", key=f"recommend_pdf_{candidate['techGdlnNo']}"):
-                        st.session_state.finder_pdf_guide_no = candidate["techGdlnNo"]
-                        st.session_state.finder_pdf_page = 1
-            preview_no = st.session_state.get("finder_pdf_guide_no")
-            if preview_no in by_number:
-                with st.container(border=True):
-                    st.subheader(f"{by_number[preview_no]['techGdlnNm']} 원문")
-                    if st.button("원문 미리보기 닫기", key="finder_pdf_close"):
-                        st.session_state.finder_pdf_guide_no = None
-                        st.rerun()
-                    show_pdf_preview(by_number[preview_no], key_prefix="finder")
+                    preview_button("원문 미리보기", key=f"recommend_pdf_{candidate['techGdlnNo']}", slot=f"finder_{candidate['techGdlnNo']}", guide_no=candidate["techGdlnNo"])
+                    show_preview_slot(f"finder_{candidate['techGdlnNo']}")
 
         with st.expander("연도·계열·제목 조건으로 필터", expanded=False):
             st.caption("예: 2018년 이후 A계열 구리 관련 지침")
@@ -376,6 +443,8 @@ def main() -> None:
                     st.write(f"{match['techGdlnNo']} · {match['techGdlnNm']} · {match['techGdlnOfancYmd']}")
                     st.button("이 지침으로 질문하기", key=f"explore_ask_{match['techGdlnNo']}", on_click=select_for_question, args=(match["techGdlnNo"],))
                     st.button("원문 내려받아 준비", key=f"explore_cache_{match['techGdlnNo']}", on_click=cache_guide_for_later, args=(match,))
+
+    scroll_to_pending_anchor()
 
 
 if __name__ == "__main__":

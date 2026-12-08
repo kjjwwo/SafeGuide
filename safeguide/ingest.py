@@ -1,4 +1,4 @@
-"""F2003-F2005: staged ingestion of verified KOSHA guides."""
+"""Staged ingestion of verified KOSHA guides: search terms, candidates, PDF index."""
 
 from __future__ import annotations
 

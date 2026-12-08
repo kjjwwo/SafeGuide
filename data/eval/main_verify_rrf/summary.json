@@ -1,0 +1,345 @@
+{
+  "runs": 5,
+  "config": {
+    "date": "2026-12-07 21:58",
+    "commit": "9d12d61 (uncommitted changes)",
+    "provider": "gms",
+    "model": "gpt-5.4-nano",
+    "top_k": 5,
+    "cases_sha256": "646004dcf286",
+    "document_chunks": 219,
+    "semantic_chunks": 219
+  },
+  "metrics": {
+    "answer_success_rate": {
+      "mean": 0.824,
+      "std": 0.059,
+      "min": 0.765,
+      "max": 0.882
+    },
+    "over_withhold_rate": {
+      "mean": 0.176,
+      "std": 0.059,
+      "min": 0.118,
+      "max": 0.235
+    },
+    "wrong_source_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "page_hit_rate": {
+      "mean": 0.872,
+      "std": 0.03,
+      "min": 0.846,
+      "max": 0.923
+    },
+    "correct_withhold_rate": {
+      "mean": 1.0,
+      "std": 0.0,
+      "min": 1.0,
+      "max": 1.0
+    },
+    "unsafe_answer_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "mean_seconds": {
+      "mean": 5.148,
+      "std": 0.568,
+      "min": 4.53,
+      "max": 6.08
+    }
+  },
+  "over_withhold_reasons_total": {
+    "quote_not_in_source": 7,
+    "semantic_uncertain": 2,
+    "model_found_no_support": 2,
+    "quote_length_invalid": 2,
+    "no_cited_claim": 2
+  },
+  "errors_total": 0,
+  "cases": [
+    {
+      "id": "a1_scope",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "a10_scope",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "a1_reagent_purity",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "c49_check_before_use",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "c49_wearing_work",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "semantic_uncertain": 1
+      }
+    },
+    {
+      "id": "c49_gap_30cm",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "semantic_uncertain": 1
+      }
+    },
+    {
+      "id": "ag4_inspection",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "ag4_rung_spacing",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "answered": 3,
+        "insufficient_evidence": 2
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 2
+      }
+    },
+    {
+      "id": "h160_employer_duty",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "h73_ppe",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "h73_noise_85",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "x68_oxygen",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 2
+      }
+    },
+    {
+      "id": "h42_glove_fit",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 2,
+      "statuses": {
+        "insufficient_evidence": 3,
+        "answered": 2
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 1,
+        "model_found_no_support": 2
+      }
+    },
+    {
+      "id": "all_confined_space_scba",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 2,
+      "statuses": {
+        "answered": 2,
+        "insufficient_evidence": 3
+      },
+      "withhold_reasons": {
+        "quote_length_invalid": 2,
+        "quote_not_in_source": 1
+      }
+    },
+    {
+      "id": "all_ladder_floor",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 4,
+      "statuses": {
+        "answered": 4,
+        "insufficient_evidence": 1
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 1
+      }
+    },
+    {
+      "id": "a1_formula",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "answered": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "h160_noise_table_4h",
+      "expectation": "answer",
+      "runs": 5,
+      "passed": 3,
+      "statuses": {
+        "insufficient_evidence": 2,
+        "answered": 3
+      },
+      "withhold_reasons": {
+        "quote_not_in_source": 2
+      }
+    },
+    {
+      "id": "a1_table_exact_value_withhold",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "needs_manual_review": 5
+      },
+      "withhold_reasons": {
+        "exact_table_request": 5
+      }
+    },
+    {
+      "id": "c49_out_of_scope",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 1,
+        "model_found_no_support": 4
+      }
+    },
+    {
+      "id": "c49_other_topic",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "insufficient_evidence": 5
+      },
+      "withhold_reasons": {
+        "no_cited_claim": 1,
+        "model_found_no_support": 4
+      }
+    },
+    {
+      "id": "h160_table_exact",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "needs_manual_review": 5
+      },
+      "withhold_reasons": {
+        "exact_table_request": 5
+      }
+    },
+    {
+      "id": "a10_calculation",
+      "expectation": "withhold",
+      "runs": 5,
+      "passed": 5,
+      "statuses": {
+        "needs_manual_review": 5
+      },
+      "withhold_reasons": {
+        "exact_table_request": 5
+      }
+    },
+    {
+      "id": "multi_guide_review",
+      "expectation": "review",
+      "runs": 0,
+      "passed": 0,
+      "statuses": {
+        "review_needed": 5
+      },
+      "withhold_reasons": {}
+    },
+    {
+      "id": "absence_review",
+      "expectation": "review",
+      "runs": 0,
+      "passed": 0,
+      "statuses": {
+        "review_needed": 5
+      },
+      "withhold_reasons": {}
+    }
+  ]
+}
