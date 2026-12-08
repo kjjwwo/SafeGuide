@@ -326,3 +326,32 @@ def test_checklist_mode_does_not_ask_for_relevance():
     text = "- [ ] 보호장갑을 착용한다 [1]."
     model = Model({"answer": text, "claims": [claim(text)]}, [{"verdict": "supported"}])
     assert run(model, mode="checklist")["status"] == "answered"
+
+
+def test_source_label_citation_mark_is_read_as_a_citation():
+    text = "보호장갑을 착용한다 [출처:1]."
+    result = run(Model({"answer": text, "claims": [claim(text)]}, ["supported"]))
+    assert result["status"] == "answered"
+    assert result["answer"] == "보호장갑을 착용한다 [1]."
+
+
+def test_checklist_leaves_out_an_item_that_fails_its_own_check():
+    good = "- [ ] 보호장갑을 착용한다 [1]."
+    wrong_number = "- [ ] 2종 보호장갑을 착용한다 [1]."
+    wrong_quote = "- [ ] 작업장을 매일 청소한다 [1]."
+    generated = {"answer": "x", "claims": [claim(good), claim(wrong_number), claim(wrong_quote, "원문에 없는 다른 문장입니다")]}
+    result = run(Model(generated, ["supported"]), mode="checklist")
+    assert result["status"] == "answered"
+    assert result["answer"] == good
+    assert result["dropped_uncited_claims"] == 2
+
+
+def test_checklist_leaves_out_uncertain_items_but_withholds_on_contradiction():
+    first, second = "- [ ] 보호장갑을 착용한다 [1].", "- [ ] 작업 전 상태를 확인한다 [1]."
+    claims = [claim(first), claim(second, "작업 전 상태를 확인한다.")]
+    kept = run(Model({"answer": "x", "claims": claims}, ["supported", "uncertain"]), mode="checklist")
+    assert (kept["status"], kept["answer"], kept["dropped_uncited_claims"]) == ("answered", first, 1)
+    contradicted = run(Model({"answer": "x", "claims": claims}, ["supported", "contradicted"]), mode="checklist")
+    assert (contradicted["status"], contradicted["withhold_reason"]) == ("insufficient_evidence", "semantic_contradicted")
+    none = run(Model({"answer": "x", "claims": claims}, ["uncertain", "uncertain"]), mode="checklist")
+    assert (none["status"], none["withhold_reason"]) == ("insufficient_evidence", "semantic_uncertain")

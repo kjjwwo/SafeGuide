@@ -152,6 +152,9 @@ def _quote_fragments(quote: str, source_text: str) -> list[str] | None:
 
 GUIDE_NUMBER = re.compile(r"\b[A-Z]-\d+-\d{4}\b")
 CITATION_MARK = re.compile(r"\[\d+\]")
+# Models sometimes write "[출처:2]" or "[source 2]" for "[2]".  Left as is, the
+# mark is not seen as a citation and its digit fails the number check.
+CITATION_VARIANT = re.compile(r"\[\s*(?:출처|source)\s*[:：]?\s*(\d+)\s*\]", re.IGNORECASE)
 
 
 def _numeric_tokens(text: str) -> set[str]:
@@ -170,6 +173,37 @@ def _check_claim_numbers(text: str, quotes: list[str]) -> None:
     unsupported = _numeric_tokens(text) - set().union(*(_numeric_tokens(quote) for quote in quotes))
     if unsupported:
         raise Rejected("number_not_in_quote", "Claim states a number absent from its cited quotes")
+
+
+# A checklist is a list of independent items, so an item whose quote or numbers
+# cannot be confirmed is left out instead of discarding every verified item
+# with it.  The item is never shown.  An unknown source or a missing citation
+# still withholds the whole draft: those suggest the model lost track of the
+# excerpts, not that one item was worded loosely.
+CHECKLIST_DROPPABLE = {"quote_length_invalid", "quote_not_in_source", "number_not_in_quote"}
+
+
+def _checked_evidence(text: str, evidence: list, numbers: set[int], sources: list[dict]) -> list[dict]:
+    """Verify one claim's quotes against the cited pages and its numbers against the quotes."""
+    checked: list[dict] = []
+    for item in evidence:
+        if not isinstance(item, dict):
+            raise Rejected("model_output_invalid", "Evidence must be an object")
+        number, quote = item.get("number"), item.get("quote")
+        if type(number) is not int or number not in numbers or not 1 <= number <= len(sources):
+            raise Rejected("citation_unknown_source", "Claim cites an unknown source")
+        if not isinstance(quote, str) or not 8 <= len(_normal(quote)) <= 400:
+            raise Rejected("quote_length_invalid", "Evidence quote is missing or too short")
+        source = sources[number - 1]
+        fragments = _quote_fragments(quote, source["text"])
+        if fragments is None:
+            raise Rejected("quote_not_in_source", "Evidence quote is absent from the cited page")
+        quote = fragments[0] if len(fragments) == 1 else ELLIPSIS.join(fragments)
+        checked.append({"number": number, "quote": quote, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]})
+    if numbers != {item["number"] for item in checked}:
+        raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
+    _check_claim_numbers(text, [item["quote"] for item in checked])
+    return checked
 
 
 def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", question: str | None = None) -> tuple[str, list[dict], list[dict], int]:
@@ -198,6 +232,7 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", qu
         text, evidence = claim.get("text"), claim.get("evidence")
         if not isinstance(text, str) or not text.strip():
             raise Rejected("model_output_invalid", "Claim needs text")
+        text = CITATION_VARIANT.sub(r"[\1]", text)
         bare = _normal(CITATION_MARK.sub("", text)).rstrip(".")
         if bare.endswith("?") or (question and bare == _normal(question).rstrip(".?")):
             dropped += 1  # a question or an echo of the user's question is not a claim
@@ -213,24 +248,13 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", qu
             continue
         if not isinstance(evidence, list) or not evidence:
             raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
-        checked_evidence: list[dict] = []
-        for item in evidence:
-            if not isinstance(item, dict):
-                raise Rejected("model_output_invalid", "Evidence must be an object")
-            number, quote = item.get("number"), item.get("quote")
-            if type(number) is not int or number not in numbers or not 1 <= number <= len(sources):
-                raise Rejected("citation_unknown_source", "Claim cites an unknown source")
-            if not isinstance(quote, str) or not 8 <= len(_normal(quote)) <= 400:
-                raise Rejected("quote_length_invalid", "Evidence quote is missing or too short")
-            source = sources[number - 1]
-            fragments = _quote_fragments(quote, source["text"])
-            if fragments is None:
-                raise Rejected("quote_not_in_source", "Evidence quote is absent from the cited page")
-            quote = fragments[0] if len(fragments) == 1 else ELLIPSIS.join(fragments)
-            checked_evidence.append({"number": number, "quote": quote, "guide_no": source["guide_no"], "title": source["title"], "url": source["url"], "page": source["page"]})
-        if numbers != {item["number"] for item in checked_evidence}:
-            raise Rejected("citation_without_evidence", "Every inline citation needs evidence")
-        _check_claim_numbers(text, [item["quote"] for item in checked_evidence])
+        try:
+            checked_evidence = _checked_evidence(text, evidence, numbers, sources)
+        except Rejected as error:
+            if mode != "checklist" or error.code not in CHECKLIST_DROPPABLE:
+                raise
+            dropped += 1
+            continue
         used_numbers.update(numbers)
         rendered.append(text.strip())
         checked_claims.append({"text": text.strip(), "evidence": checked_evidence})
@@ -252,13 +276,16 @@ def _parse_answer(content: str, sources: list[dict], *, mode: str = "answer", qu
     return answer.strip(), citations, checked_claims, dropped
 
 
-def _verify_claims_semantically(claims: list[dict], *, llm, question: str | None = None) -> list[dict]:
+def _verify_claims_semantically(claims: list[dict], *, llm, question: str | None = None, drop_uncertain: bool = False) -> list[dict]:
     """Use the configured LLM as a conservative checker; error and uncertainty never imply support.
 
     With ``question``, the same call also judges whether the claim answers it.
     A supported claim that does not is dropped (a true but unrelated sentence
     must not answer the question); if none answers it, the answer is withheld.
     Returns the claims that are both supported and relevant.
+
+    With ``drop_uncertain`` (checklist items), an uncertain item is left out
+    instead of withholding the rest; a contradicted one still withholds all.
     """
     relevance = (
         ' Also decide whether the claim answers the QUESTION (gives the information asked for, not merely a related fact).'
@@ -280,12 +307,16 @@ def _verify_claims_semantically(claims: list[dict], *, llm, question: str | None
         # Only an explicit true counts: a missing or malformed field is not relevance.
         answers = payload.get("answers_question") is True if question else True
         _record({"step": "semantic_check", "claim": claim["text"], "quotes": [item["quote"] for item in claim["evidence"]], "verdict": verdict, "answers_question": answers})
+        if verdict == "uncertain" and drop_uncertain:
+            continue
         if verdict != "supported":
             label = verdict if verdict in {"contradicted", "uncertain"} else "invalid"
             raise Rejected(f"semantic_{label}", "Claim is not semantically supported")
         if answers:
             kept.append(claim)
     if not kept:
+        if drop_uncertain:
+            raise Rejected("semantic_uncertain", "No item is semantically supported")
         raise Rejected("claim_off_topic", "No supported claim answers the question")
     return kept
 
@@ -333,7 +364,8 @@ def build_answer_graph(*, chroma_dir: Path | None = None, model=None, retriever=
         try:
             answer, citations, claims, dropped = _parse_answer(str(response.content), sources, mode=state.get("mode", "answer"), question=state["question"])
             # A checklist request is an instruction, not a question to answer.
-            relevant = _verify_claims_semantically(claims, llm=llm, question=state["question"] if state.get("mode", "answer") == "answer" else None)
+            checklist_mode = state.get("mode", "answer") == "checklist"
+            relevant = _verify_claims_semantically(claims, llm=llm, question=None if checklist_mode else state["question"], drop_uncertain=checklist_mode)
             if len(relevant) < len(claims):
                 dropped += len(claims) - len(relevant)
                 claims = relevant

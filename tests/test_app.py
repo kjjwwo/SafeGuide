@@ -147,10 +147,15 @@ def test_explorer_previews_selected_local_pdf(monkeypatch):
     app.button(key="recommend_pdf_A-10-2018").click().run(timeout=20)
     assert len(app.exception) == 0
     assert len(app.image) == 1
-    assert app.session_state["finder_pdf_guide_no"] == "A-10-2018"
-    app.number_input(key="finder_pdf_page").set_value(2).run(timeout=20)
+    assert app.session_state["preview"] == {"slot": "finder_A-10-2018", "guide_no": "A-10-2018", "page": 1}
+    assert app.button(key="recommend_pdf_A-10-2018").label == "미리보기 닫기"
+    assert app.button(key="preview_finder_A-10-2018_prev").disabled
+    app.button(key="preview_finder_A-10-2018_next").click().run(timeout=20)
     assert len(app.exception) == 0
-    assert app.number_input(key="finder_pdf_page").value == 2
+    assert app.session_state["preview"]["page"] == 2
+    assert app.button(key="preview_finder_A-10-2018_next").disabled
+    app.button(key="preview_finder_A-10-2018_prev").click().run(timeout=20)
+    assert app.session_state["preview"]["page"] == 1
 
 
 def test_recommendation_hands_guide_to_existing_chat():
@@ -213,14 +218,50 @@ def test_citation_preview_opens_the_cited_pdf_page(monkeypatch):
     app.button(key="chat_1_1").click().run(timeout=20)
 
     assert len(app.exception) == 0
-    assert app.selectbox(key="guide_select").value == "A-10-2018"
-    assert app.number_input(key="selected_pdf_page").value == 2
+    assert len(app.image) == 1
+    assert app.session_state["preview"] == {"slot": "chat_1_1", "guide_no": "A-10-2018", "page": 2}
 
+    # Opening another preview closes the first one: only one is ever shown.
     app.button(key="preview_selected").click().run(timeout=20)
-    assert app.session_state["selected_pdf_guide_no"] is None
-    assert app.session_state["selected_pdf_page"] == 1
+    assert len(app.image) == 1
+    assert app.session_state["preview"]["page"] == 1
+    assert app.button(key="chat_1_1").label == "이 페이지 미리보기"
     app.button(key="preview_selected").click().run(timeout=20)
-    assert app.number_input(key="selected_pdf_page").value == 1
+    assert app.session_state["preview"] is None
+    assert len(app.image) == 0
+
+
+def test_all_guides_citation_preview_opens_in_place(monkeypatch):
+    import importlib
+    from io import BytesIO
+
+    from PIL import Image
+
+    answer = importlib.import_module("safeguide.answer")
+    preview = importlib.import_module("safeguide.pdf_preview")
+    buffer = BytesIO()
+    Image.new("RGB", (2, 2), "white").save(buffer, format="PNG")
+    citations = [
+        {"number": 1, "guide_no": "A-10-2018", "title": "알루미늄 지침", "page": 2, "url": "https://example.test/1.pdf"},
+        {"number": 2, "guide_no": "A-1-2018", "title": "구리 지침", "page": 9, "url": "https://example.test/2.pdf"},
+    ]
+    monkeypatch.setattr(answer, "answer_all_guides", lambda question, top_k: {"answer": "검증 답변 [1][2]", "citations": citations, "claims": [], "status": "answered", "retrieved_count": 2, "usable_pdf_count": 2})
+    monkeypatch.setattr(preview, "load_pdf_preview", lambda item, page_number=1: (buffer.getvalue(), b"%PDF-test", 12))
+
+    app = AppTest.from_file(str(APP)).run(timeout=20)
+    selected = app.selectbox(key="guide_select").value
+    app.radio(key="active_section").set_value("전체 지침에 질문하기").run(timeout=20)
+    app.chat_input[0].set_value("질문").run(timeout=20)
+    app.button(key="all_chat_1_1").click().run(timeout=20)
+    assert len(app.exception) == 0
+    assert len(app.image) == 1
+    assert app.session_state["preview"] == {"slot": "all_chat_1_1", "guide_no": "A-10-2018", "page": 2}
+    app.button(key="all_chat_1_2").click().run(timeout=20)
+    assert len(app.image) == 1
+    assert app.session_state["preview"] == {"slot": "all_chat_1_2", "guide_no": "A-1-2018", "page": 9}
+    # Previewing a citation does not change the guide chosen in the sidebar.
+    assert app.selectbox(key="guide_select").value == selected
+    assert app.radio(key="active_section").value == "전체 지침에 질문하기"
 
 
 def test_withheld_answer_shows_plain_language_reason(monkeypatch):
