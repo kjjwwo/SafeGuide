@@ -1,0 +1,263 @@
+{
+  "total": 18,
+  "evaluated": 18,
+  "passed": 17,
+  "errors": 0,
+  "answer_cases": 15,
+  "answer_success_rate": 0.933,
+  "over_withhold_rate": 0.067,
+  "wrong_source_rate": 0.0,
+  "page_hit_rate": 0.857,
+  "withhold_cases": 3,
+  "correct_withhold_rate": 1.0,
+  "unsafe_answer_rate": 0.0,
+  "mean_seconds": 5.93,
+  "answered_cases": 14,
+  "over_withhold_reasons": {
+    "semantic_contradicted": 1
+  },
+  "results": [
+    {
+      "id": "bm33_walkway_width",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        8
+      ],
+      "page_hit": true,
+      "seconds": 5.81
+    },
+    {
+      "id": "bm33_emergency_stop",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        7,
+        10
+      ],
+      "page_hit": true,
+      "seconds": 9.7
+    },
+    {
+      "id": "bm33_start_alarm",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        7
+      ],
+      "page_hit": false,
+      "seconds": 5.89
+    },
+    {
+      "id": "bm33_restart_check",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        11,
+        12
+      ],
+      "page_hit": true,
+      "seconds": 6.64
+    },
+    {
+      "id": "bm33_maintenance_stop",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        11
+      ],
+      "page_hit": true,
+      "seconds": 5.26
+    },
+    {
+      "id": "bm33_portable_move",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        14
+      ],
+      "page_hit": true,
+      "seconds": 4.99
+    },
+    {
+      "id": "bm33_reverse_stop",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        12
+      ],
+      "page_hit": false,
+      "seconds": 5.09
+    },
+    {
+      "id": "m51_scope",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        4
+      ],
+      "page_hit": true,
+      "seconds": 5.13
+    },
+    {
+      "id": "m51_fan_bend",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        10
+      ],
+      "page_hit": true,
+      "seconds": 5.43
+    },
+    {
+      "id": "m51_protector_when",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        17
+      ],
+      "page_hit": true,
+      "seconds": 11.21
+    },
+    {
+      "id": "m51_protector_maintenance",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        18
+      ],
+      "page_hit": true,
+      "seconds": 6.72
+    },
+    {
+      "id": "m51_time_half",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        15
+      ],
+      "page_hit": true,
+      "seconds": 5.23
+    },
+    {
+      "id": "m51_protector_dont",
+      "expectation": "answer",
+      "passed": false,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 7.8,
+      "withhold_reason": "semantic_contradicted"
+    },
+    {
+      "id": "all_conveyor_restart",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "B-M-33-2026"
+      ],
+      "cited_pages": [
+        12
+      ],
+      "page_hit": true,
+      "seconds": 6.15
+    },
+    {
+      "id": "all_noise_silencer",
+      "expectation": "answer",
+      "passed": true,
+      "status": "answered",
+      "cited_guide_nos": [
+        "M-51-2023"
+      ],
+      "cited_pages": [
+        12
+      ],
+      "page_hit": true,
+      "seconds": 5.78
+    },
+    {
+      "id": "bm33_out_of_scope",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 3.28,
+      "withhold_reason": "model_found_no_support"
+    },
+    {
+      "id": "m51_out_of_scope",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 3.41,
+      "withhold_reason": "model_found_no_support"
+    },
+    {
+      "id": "all_out_of_scope",
+      "expectation": "withhold",
+      "passed": true,
+      "status": "insufficient_evidence",
+      "cited_guide_nos": [],
+      "cited_pages": [],
+      "page_hit": null,
+      "seconds": 3.31,
+      "withhold_reason": "model_found_no_support"
+    }
+  ]
+}
