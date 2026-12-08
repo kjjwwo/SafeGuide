@@ -100,3 +100,80 @@ def test_real_copper_card_reads_subscripted_formula_without_llm():
 def test_real_noise_table_rows_keep_column_identity():
     chunks = [text for kind, page, _, text in structured_chunks(_cached("H-160-2014")) if kind == "table" and page == 4]
     assert chunks and "소음수준(dBA): 85" in chunks[0] and "8 · 소음수준(dBA): 85" in chunks[0]
+
+
+def _glyphs(page, x, y, text, *, advance=10.0, word_gap=0.0, size=10):
+    """Place glyphs one by one, like KOSHA PDFs that store no space characters."""
+    for char in text:
+        if char == " ":
+            x += word_gap
+            continue
+        _write(page, (x, y), char, size=size)
+        x += advance
+
+
+def test_word_spaces_are_restored_from_glyph_gaps():
+    pdf, page = _page()
+    _glyphs(page, 50, 100, "신장손상이 있으나 정상", word_gap=6)
+    assert page_text(page) == "신장손상이 있으나 정상"
+
+
+def test_evenly_letter_spaced_heading_gets_no_spaces():
+    pdf, page = _page()
+    _glyphs(page, 50, 100, "평가기준", advance=16)
+    assert page_text(page) == "평가기준"
+
+
+def _merged_pdf(path):
+    pdf, page = _page()
+    # Row label "구분" spans two rows; every row must still carry it.
+    page.draw_rect(pymupdf.Rect(50, 100, 170, 124))
+    page.draw_rect(pymupdf.Rect(170, 100, 290, 124))
+    page.draw_rect(pymupdf.Rect(50, 124, 170, 172))
+    for top, value in ((124, "85"), (148, "90")):
+        page.draw_rect(pymupdf.Rect(170, top, 290, top + 24))
+        _write(page, (176, top + 16), value)
+    _write(page, (56, 116), "구분")
+    _write(page, (176, 116), "소음수준")
+    _write(page, (56, 152), "작업장")
+    pdf.save(path)
+
+
+def test_merged_cells_label_every_row(tmp_path):
+    path = tmp_path / "merged.pdf"
+    _merged_pdf(path)
+    with pymupdf.open(path) as pdf:
+        tables = table_blocks(pdf[0])
+    assert len(tables) == 1
+    assert table_chunk_text(1, tables[0]).splitlines()[1:] == ["구분: 작업장 · 소음수준: 85", "구분: 작업장 · 소음수준: 90"]
+
+
+def test_side_by_side_cells_are_read_one_cell_at_a_time(tmp_path):
+    path = tmp_path / "columns.pdf"
+    pdf, page = _page()
+    for x, lines in ((50, ("왼쪽 첫째", "왼쪽 둘째")), (250, ("오른쪽 첫째", "오른쪽 둘째"))):
+        page.draw_rect(pymupdf.Rect(x, 100, x + 200, 124))
+        page.draw_rect(pymupdf.Rect(x, 124, x + 200, 180))
+        _write(page, (x + 6, 116), "제목" + ("A" if x == 50 else "B"))
+        for offset, line in enumerate(lines):
+            _write(page, (x + 6, 144 + offset * 20), line)
+    pdf.save(path)
+    with pymupdf.open(path) as pdf:
+        page = pdf[0]
+        text = page_text(page, tables=page.find_tables().tables)
+    assert text.index("왼쪽 둘째") < text.index("오른쪽 첫째")
+
+
+def test_real_two_column_overview_keeps_sections_apart():
+    chunks = [text for kind, page, _, text in structured_chunks(_cached("A-43-2018")) if kind == "table" and page == 9]
+    assert chunks
+    first, second = chunks[0].splitlines()[1:3]
+    assert first.startswith("시료채취 개요: ") and " · 분석 개요: " in first
+    assert second.startswith("방해작용 및 조치: ") and " · 정확도 및 정밀도: " in second
+
+
+def test_real_risk_matrix_keeps_row_and_column_labels():
+    chunks = [text for kind, page, index, text in structured_chunks(_cached("H-188-2021")) if kind == "table" and page == 7 and index == 2]
+    assert chunks
+    row = next(line for line in chunks[0].splitlines() if "45~59" in line)
+    assert "45~59 경미한 저하" in row and "30~300 중등 증가: 고위험" in row

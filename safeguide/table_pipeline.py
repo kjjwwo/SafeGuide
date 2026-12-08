@@ -200,10 +200,22 @@ def review_markdown(candidates: list[dict[str, Any]]) -> str:
             f"- 탐지: {candidate['detector']}; 이미지 대조: {candidate['image_check']}; 상태: `{candidate['verification_status']}`",
             "",
         ])
-        for row in candidate["raw_rows"]:
-            blocks.append(" | ".join(cell.replace("\n", " ") for cell in row))
+        blocks.extend(_markdown_table(candidate["raw_rows"]))
         blocks.append("")
     return "\n".join(blocks)
+
+
+def _markdown_table(rows: list[list[str]]) -> list[str]:
+    """A GitHub-flavoured Markdown table; the first detected row is the header."""
+    if not rows:
+        return []
+    width = max(len(row) for row in rows)
+
+    def line(row: list[str]) -> str:
+        cells = [" ".join(cell.split()).replace("|", "\\|") for cell in row] + [""] * (width - len(row))
+        return "| " + " | ".join(cells) + " |"
+
+    return [line(rows[0]), "|" + "---|" * width] + [line(row) for row in rows[1:]]
 
 
 def save_review_markdown(path: Path, candidates: list[dict[str, Any]]) -> None:
