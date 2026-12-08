@@ -231,8 +231,32 @@ Copy-Item .env.example .env   # 필요한 키 입력
 | `EMBEDDING_PROVIDER` | `openai` 또는 `gms`(선택). 비우면 `OPENAI_API_KEY`가 있으면 OpenAI, 없으면 GMS |
 | `KOSHA_SERVICE_KEY` | KOSHA API 메타데이터 재수집 |
 | `SAFEGUIDE_METADATA_JSON` | 메타데이터 경로 (기본 `data/metadata.json`) |
-| `SAFEGUIDE_CHROMA_DIR` | Chroma 색인 경로 (기본 `data/chroma`, 예시 파일은 `data/chroma_catalogue`). 다른 드라이브 경로 가능 |
+| `SAFEGUIDE_CHROMA_DIR` | Chroma 색인 경로 (기본 `data/chroma`, 예시 파일은 `data/chroma_full_v2`). 다른 드라이브 경로 가능 |
 | `SAFEGUIDE_PDF_DIR` | 원문 PDF 캐시 경로 (기본 `data/pdfs`). 다른 드라이브 경로 가능 |
+
+## 데이터 저장 위치
+
+모두 로컬 디스크에 저장되며 외부 저장소는 쓰지 않습니다. `data/metadata.json`, 평가 케이스, `data/eval/` 결과만 Git에 포함되고, 나머지는 `.gitignore`로 제외됩니다. 크기는 2026-12-08 전체 지침 색인 기준 실측값입니다.
+
+| 경로 | 내용 | 크기 |
+|---|---|---|
+| `data/metadata.json` | KOSHA 지침 메타데이터 1,039건 (번호·제목·고시일·원문 URL) | 280KB |
+| `data/pdfs/` (`SAFEGUIDE_PDF_DIR`) | 내려받은 원문 PDF 캐시 1,037개 (`T-25-2021`, `A-142-2018`은 KOSHA가 빈 파일 반환) | 465MB |
+| `data/chroma_full_v2/` (`SAFEGUIDE_CHROMA_DIR`) | Chroma 색인. 아래 세 컬렉션과 벡터가 모두 `chroma.sqlite3` 한 파일에 들어 있음 | 927MB |
+| `data/table_reviews/` | 표 후보 검토 파일(`*.tables.json`, `*.tables.md`)과 표 영역 이미지. 사람 승인 경로용이며 답변 근거로는 쓰지 않음 | 124MB (이미지 108MB) |
+| `data/*_progress.json` | 색인·임베딩 진행 기록. 중단 후 이어서 처리할 때 사용 | 수십 KB |
+| `data/eval/<이름>/` | 반복 평가 결과(`run*.json`, `summary.*`). `diagnostics/`(모델 원문 응답)는 Git 제외 | 결과당 약 30~60KB |
+
+Chroma 컬렉션:
+
+| 컬렉션 | 건수 | 저장 내용 | 벡터 |
+|---|---|---|---|
+| `metadata` | 1,039 | 지침 제목·번호·URL | 문자 해시 384차원 (로컬 계산) |
+| `documents` | 26,349 | PDF 본문·표·물질정보 청크 텍스트와 출처(지침, 쪽, URL, 추출기 버전) | 문자 해시 384차원 (로컬 계산) |
+| `semantic_documents_text_embedding_3_small_v2` | 26,348 | `documents` 청크 ID와 원본 텍스트 해시 | `text-embedding-3-small` 1,536차원 (OpenAI/GMS API로 생성) |
+
+- 의미 임베딩은 API로 한 번 만든 뒤 로컬 Chroma에 저장되므로, 이후 검색에는 질문 1건의 임베딩 호출만 필요합니다. 11,634자짜리 표 청크 1개는 임베딩 입력 한도를 넘어 의미 벡터가 없고, 문자 해시 검색으로만 찾습니다.
+- 벡터는 HNSW 파일로 저장되지 않고 SQLite 기록 로그에 남아 있습니다(`index.HNSW_BATCHING`의 `sync_threshold` 100,000, Windows에서 HNSW 압축 실패를 피하려고 정한 값). 그래서 프로세스가 시작된 뒤 첫 검색에서 컬렉션마다 약 16초 동안 인덱스를 다시 만듭니다.
 
 ## CLI 명세
 
